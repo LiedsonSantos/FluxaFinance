@@ -25,6 +25,11 @@ export const faltaDosFixos = (categorias: Categoria[], mes: Mes): Record<number,
     c.id, Math.max(0, daApi(c.valorPlanejado ?? 0) - daApi(mes.categorias.find((m) => m.cofreId === c.cofreId)?.destinado ?? 0)),
   ]))
 export type Acumulado = { totalDistribuido: number; entradasManuais: number; totalRetirado: number; saldoCofres: number }
+/** Só vêm os dias com movimento. */
+export type Dia = { dia: string; entradas: number; saidas: number }
+/** Entradas e saídas de cada mês, em centavos. */
+export const fluxoDoMes = (dias: Dia[], mes: string) =>
+  dias.filter((d) => d.dia.startsWith(mes)).reduce((s, d) => ({ entradas: s.entradas + daApi(d.entradas), saidas: s.saidas + daApi(d.saidas) }), { entradas: 0, saidas: 0 })
 export type Item = { id: number; categoriaIdHistorico: number; categoriaNome: string; valorAtribuido: number }
 export type Distribuicao = {
   id: number; distribuidoEm: string; atualizadaEm: string | null; canceladaEm: string | null

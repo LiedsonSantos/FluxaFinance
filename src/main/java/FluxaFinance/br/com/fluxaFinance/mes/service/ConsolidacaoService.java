@@ -18,12 +18,14 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.time.LocalDate;
 import java.time.YearMonth;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.TreeMap;
 
 @Service
 public class ConsolidacaoService {
@@ -53,11 +55,36 @@ public class ConsolidacaoService {
     /** Do mês mais antigo para o atual, incluindo meses sem registros. */
     @Transactional(readOnly = true)
     public List<ResumoMes> ultimosMeses(int quantidade) {
-        if (quantidade < 1 || quantidade > 36) throw new BusinessRuleException("Escolha entre 1 e 36 meses.");
+        validarQuantidade(quantidade);
         List<MovimentacaoCofre> manuais = movimentacaoRepository.findAllByOrigem(OrigemMovimentacao.MANUAL);
         List<ResumoMes> meses = new ArrayList<>();
         for (int i = quantidade - 1; i >= 0; i--) meses.add(consolidar(YearMonth.now().minusMonths(i), manuais));
         return meses;
+    }
+
+    /** Só os dias com movimento, do mais antigo para o mais novo. Uma distribuição vale pelo que está nela hoje, no dia em que foi feita. */
+    @Transactional(readOnly = true)
+    public List<MovimentoDoDia> movimentoPorDia(int quantidade) {
+        validarQuantidade(quantidade);
+        LocalDate inicio = YearMonth.now().minusMonths(quantidade - 1).atDay(1);
+        Map<LocalDate, BigDecimal> entradas = new TreeMap<>(), saidas = new TreeMap<>();
+        Map<Integer, LocalDate> dias = new LinkedHashMap<>();
+        for (Distribuicao d : distribuicaoRepository.findAllByCanceladaEmIsNull()) dias.put(d.getId(), d.getDistribuidoEm().toLocalDate());
+        if (!dias.isEmpty())
+            for (ItemDistribuicao i : itemRepository.findAllByDistribuicaoIdIn(dias.keySet()))
+                entradas.merge(dias.get(i.getDistribuicao().getId()), i.getValorAtribuido(), BigDecimal::add);
+        for (MovimentacaoCofre m : movimentacaoRepository.findAllByOrigem(OrigemMovimentacao.MANUAL))
+            (m.getTipo() == TipoMovimentacao.ENTRADA ? entradas : saidas).merge(m.getDataHora().toLocalDate(), m.getValor(), BigDecimal::add);
+        TreeMap<LocalDate, MovimentoDoDia> resultado = new TreeMap<>();
+        for (Map<LocalDate, BigDecimal> lado : List.of(entradas, saidas))
+            for (LocalDate dia : lado.keySet())
+                if (!dia.isBefore(inicio)) resultado.put(dia, new MovimentoDoDia(dia,
+                        entradas.getOrDefault(dia, BigDecimal.ZERO), saidas.getOrDefault(dia, BigDecimal.ZERO)));
+        return List.copyOf(resultado.values());
+    }
+
+    private static void validarQuantidade(int quantidade) {
+        if (quantidade < 1 || quantidade > 36) throw new BusinessRuleException("Escolha entre 1 e 36 meses.");
     }
 
     @Transactional(readOnly = true)

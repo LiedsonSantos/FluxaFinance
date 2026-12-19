@@ -16,8 +16,8 @@
   --despesa: #1d1d1f;
   --objetivo: #86868b;
   --reserva: #d2d2d7;
-  --ganho: #08752f;
-  --perda: #c2141b;
+  --ganho: #2c714c;
+  --perda: #a5444a;
 }
 @media (prefers-color-scheme: dark) {
   :root {
@@ -34,8 +34,8 @@
     --despesa: #f5f5f7;
     --objetivo: #8e8e93;
     --reserva: #48484a;
-    --ganho: #30d158;
-    --perda: #ff6961;
+    --ganho: #7cc79a;
+    --perda: #eb958f;
   }
 }
 @theme inline {
@@ -75,9 +75,30 @@
 /* Dinheiro que entra ou sai (Fluxo e Luz, em ui.tsx). --forca vai do cinza à cor cheia conforme o tamanho do valor, e as duas pontas têm contraste de leitura. */
 .entra { --cor: var(--ganho); }
 .sai { --cor: var(--perda); }
-.fluxo { color: color-mix(in oklab, var(--cor) var(--forca), var(--apoio)); transition: color 0.6s; }
-/* A mesma cor como luz que atravessa o vidro do cartão, vinda de baixo. */
-.luz { position: absolute; inset: 0; z-index: -1; border-radius: inherit; pointer-events: none; opacity: var(--forca); background: radial-gradient(90% 120% at 12% 115%, color-mix(in oklab, var(--cor) 34%, transparent), transparent 72%); transition: opacity 0.6s; }
+/* Luz que atravessa o vidro do cartão, vinda de baixo. */
+.luz { position: absolute; inset: 0; z-index: -1; border-radius: inherit; pointer-events: none; opacity: var(--forca); background: radial-gradient(90% 120% at 12% 115%, color-mix(in oklab, var(--cor) 20%, transparent), transparent 72%); transition: opacity 0.6s; }
+/* Número de vidro (vidro.ts): o canvas cobre o texto, que fica transparente só depois de o vidro estar desenhado. */
+.vidro { position: relative; display: inline-block; white-space: nowrap; }
+.vidro > canvas { position: absolute; top: -4px; left: -4px; max-width: none; pointer-events: none; filter: none !important; }
+.vidro > [data-vidro] { opacity: 0; }
+.vidro > span:not([data-vidro]) + canvas { visibility: hidden; }
+@media print { .vidro > span { opacity: 1 !important; } .vidro > canvas { display: none; } }
+/* Dia do calendário: a mesma luz do vidro, acesa de cima à esquerda com um eco embaixo à direita, mais forte quanto maior o movimento. */
+.dia { border-radius: 14px; box-shadow: inset 0 0 0 1px var(--linha); transition: scale 0.25s cubic-bezier(0.3, 1.6, 0.5, 1), background 0.3s; }
+.dia:hover { scale: 1.06; }
+.dia[aria-pressed='true'] { outline: 2px solid var(--tinta); outline-offset: 1px; }
+.dia:is(.entra, .sai) {
+  --luz: color-mix(in srgb, #ffffff var(--forca), transparent);
+  /* A cor sobe do pé do dia: mais alta e mais forte quanto maior o valor. */
+  background: linear-gradient(to top, color-mix(in oklab, var(--cor) calc(var(--forca) * 0.6), transparent), color-mix(in oklab, var(--cor) calc(var(--forca) * 0.1), transparent) calc(var(--forca) * 1.1));
+  box-shadow: inset 1.2px 1.2px 0.6px -0.3px var(--luz), inset -1px -1px 0.8px -0.5px var(--luz), inset 0 0 0 0.75px color-mix(in oklab, var(--cor) calc(var(--forca) * 0.5), transparent), 0 4px 10px -5px color-mix(in oklab, var(--cor) calc(var(--forca) * 0.6), transparent);
+}
+@media (prefers-color-scheme: dark) { .dia:is(.entra, .sai) { --luz: color-mix(in srgb, #ffffff calc(var(--forca) * 0.5), transparent); } }
+/* Linha de movimentação com a luz do valor saindo do lado do número. */
+.brilho { background: radial-gradient(calc(var(--forca) * 0.6) 62% at 100% 50%, color-mix(in oklab, var(--cor) calc(var(--forca) * 0.26), transparent), transparent); }
+.sombra { animation: levanta 0.8s cubic-bezier(0.22, 0.8, 0.24, 1) backwards; }
+@keyframes levanta { from { transform: scaleY(0); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .sombra { animation: none; } }
 /* Sem cor de alerta, o erro se distingue pelo sinal e pelo peso. */
 .text-erro { font-weight: 600; }
 .text-erro::before { content: '!'; display: inline-grid; place-items: center; width: 1.25em; height: 1.25em; margin-right: 0.45em; border-radius: 50%; background: var(--destaque); color: var(--sobre-destaque); font-size: 0.85em; font-weight: 800; }

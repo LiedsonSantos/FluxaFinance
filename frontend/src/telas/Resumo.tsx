@@ -6,10 +6,11 @@ import type { TelaProps } from '../App'
 import { GraficoMeses } from '../graficos'
 import { Janela } from '../Janela'
 import { faltaDosFixos, nomeMes, TIPOS } from '../lib/api'
-import { daApi, porcento, reais } from '../lib/dinheiro'
-import { Fluxo, Luz, Marca, NEUTRO, Numero, PRINCIPAL, Vazio, VIDRO } from '../ui'
+import { daApi, forcaDoValor, porcento, reais } from '../lib/dinheiro'
+import { Luz, Marca, NEUTRO, Numero, PRINCIPAL, Vazio, VIDRO } from '../ui'
 
 const MOEDA = { style: 'currency', currency: 'BRL' } as const
+
 
 export function Resumo({ dados, ir }: TelaProps) {
   const { meses, categorias, acumulado, recomendacoes } = dados
@@ -30,7 +31,6 @@ export function Resumo({ dados, ir }: TelaProps) {
     ...mes.categorias,
     ...aguardando.map((c) => ({ categoriaId: c.id, cofreId: c.cofreId, nome: c.nome, tipo: c.tipo, destinado: 0, retirado: 0 })),
   ]
-  const maiorLinha = Math.max(0, ...linhas.flatMap((c) => [daApi(c.destinado), daApi(c.retirado)]))
 
   return (
     <>
@@ -38,7 +38,7 @@ export function Resumo({ dados, ir }: TelaProps) {
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
             <h1 className="text-[15px] font-medium">Destinado em {nomeMes(mes.mes).toLowerCase()}</h1>
-            <p className="grande mt-1 text-[2.75rem] leading-tight max-[374px]:text-[2.25rem] sm:text-7xl"><Fluxo valor={total} de={maior}><GlassCounter value={total / 100} locales="pt-BR" format={MOEDA} /></Fluxo></p>
+            <p className="grande mt-1 text-[2.75rem] leading-tight max-[374px]:text-[2.25rem] sm:text-7xl"><GlassCounter value={total / 100} locales="pt-BR" format={MOEDA} /></p>
           </div>
           <GlassButtonGroup aria-label="Mudar de mês" className={NEUTRO}>
             <GlassButtonGroupItem aria-label="Mês anterior" disabled={indice === 0} onClick={() => setIndice(indice - 1)}>
@@ -67,9 +67,9 @@ export function Resumo({ dados, ir }: TelaProps) {
       </GlassCard>
 
       <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <GlassCard tint={0.55} blur={5} optics={VIDRO} className="rounded-[28px] p-5 [&_dd]:text-tinta [&_dt]:text-tinta"><Janela volta /><Luz valor={daApi(mes.valorInformado)} de={maior} /><Numero rotulo="Valor informado" valor={<Fluxo valor={daApi(mes.valorInformado)} de={maior} />} nota={mes.operacoes === 1 ? '1 distribuição' : `${mes.operacoes} distribuições`} /></GlassCard>
+        <GlassCard tint={0.55} blur={5} optics={VIDRO} className="rounded-[28px] p-5 [&_dd]:text-tinta [&_dt]:text-tinta"><Janela volta /><Luz valor={daApi(mes.valorInformado)} de={maior} /><Numero rotulo="Valor informado" valor={reais(daApi(mes.valorInformado))} forca={forcaDoValor(daApi(mes.valorInformado), maior)} nota={mes.operacoes === 1 ? '1 distribuição' : `${mes.operacoes} distribuições`} /></GlassCard>
         <GlassCard tint={0.55} blur={5} optics={VIDRO} className="rounded-[28px] p-5 [&_dd]:text-tinta [&_dt]:text-tinta"><Janela volta /><Numero rotulo="Sem destino" valor={reais(daApi(mes.naoAlocado))} /></GlassCard>
-        <GlassCard tint={0.55} blur={5} optics={VIDRO} className="rounded-[28px] p-5 [&_dd]:text-tinta [&_dt]:text-tinta"><Janela volta /><Luz valor={-daApi(mes.totalRetirado)} de={maior} /><Numero rotulo="Gasto ou retirado" valor={<Fluxo valor={-daApi(mes.totalRetirado)} de={maior} />} /></GlassCard>
+        <GlassCard tint={0.55} blur={5} optics={VIDRO} className="rounded-[28px] p-5 [&_dd]:text-tinta [&_dt]:text-tinta"><Janela volta /><Luz valor={-daApi(mes.totalRetirado)} de={maior} /><Numero rotulo="Gasto ou retirado" valor={reais(daApi(mes.totalRetirado))} forca={forcaDoValor(daApi(mes.totalRetirado), maior)} /></GlassCard>
         <GlassCard tint={0.55} blur={5} optics={VIDRO} className="rounded-[28px] p-5 [&_dd]:text-tinta [&_dt]:text-tinta"><Janela volta /><Numero rotulo="Saldo nos cofres hoje" valor={reais(daApi(acumulado.saldoCofres))} /></GlassCard>
       </dl>
 
@@ -106,9 +106,9 @@ export function Resumo({ dados, ir }: TelaProps) {
                       <tr key={c.cofreId}>
                         <td><span className="flex items-center gap-2"><Marca tipo={c.tipo} />{c.nome}{atual && fixos.some((f) => f.id === c.categoriaId) && <span className="text-[13px] text-apoio">Fixo</span>}</span></td>
                         {atual && <td className="valor text-apoio">{plano === null ? 'Sem plano' : reais(daApi(plano))}</td>}
-                        <td className="valor font-semibold"><Fluxo valor={daApi(c.destinado)} de={maiorLinha} /></td>
+                        <td className="valor font-semibold">{reais(daApi(c.destinado))}</td>
                         <td className="valor max-sm:hidden">{porcento(daApi(c.destinado), total)}</td>
-                        <td className="valor max-sm:hidden"><Fluxo valor={-daApi(c.retirado)} de={maiorLinha} /></td>
+                        <td className="valor max-sm:hidden">{reais(daApi(c.retirado))}</td>
                       </tr>
                     )
                   })}
@@ -119,7 +119,7 @@ export function Resumo({ dados, ir }: TelaProps) {
         </section>
         <section className="painel"><Janela volta />
           <h2 className="titulo mb-4">Últimos 6 meses</h2>
-          <div data-fixo=""><GraficoMeses meses={meses.slice(-6)} /></div>
+          <div data-fixo=""><GraficoMeses meses={meses.slice(-6)} dias={dados.dias} /></div>
         </section>
       </div>
 

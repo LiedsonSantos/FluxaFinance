@@ -1,6 +1,6 @@
-import { useLayoutEffect, useRef, useState, type ReactNode } from 'react'
-import { mesCurto, nomeMes, TIPOS, type Mes, type Projecao } from './lib/api'
-import { daApi, reais } from './lib/dinheiro'
+import { useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { fluxoDoMes, mesCurto, nomeMes, TIPOS, type Dia, type Mes, type Projecao } from './lib/api'
+import { daApi, forcaDoValor, reais } from './lib/dinheiro'
 
 function useLargura() {
   const ref = useRef<HTMLDivElement>(null)
@@ -55,7 +55,28 @@ function Dica({ x, largura, titulo, linhas }: { x: number; largura: number; titu
   )
 }
 
-export function GraficoMeses({ meses }: { meses: Mes[] }) {
+/** A luz do resultado do mês atrás das barras: verde se sobrou, vermelha se faltou, mais alta e mais forte quanto maior a diferença. Sai de `pe` e vai no máximo até `topo`. */
+function Sombra({ x, w, pe, topo, saldo, de }: { x: number; w: number; pe: number; topo: number; saldo: number; de: number }) {
+  const id = useId()
+  if (!saldo) return null
+  const f = forcaDoValor(saldo, de) / 100
+  const ponta = pe + (topo - pe) * f
+  return (
+    <g className="sombra" style={{ transformOrigin: `0 ${pe}px` }}>
+      <radialGradient id={id} cx="0" cy="0" r="1" gradientTransform={`translate(0.5 ${topo < pe ? 1 : 0}) scale(0.55 1)`}>
+        <stop stopColor={saldo > 0 ? 'var(--ganho)' : 'var(--perda)'} stopOpacity={0.8 * f} /><stop offset="1" stopColor={saldo > 0 ? 'var(--ganho)' : 'var(--perda)'} stopOpacity="0" />
+      </radialGradient>
+      <rect x={x} y={Math.min(pe, ponta)} width={w} height={Math.abs(pe - ponta)} fill={`url(#${id})`} />
+    </g>
+  )
+}
+const LegendaSombra = () => (
+  <li className="flex items-center gap-1.5"><span className="size-3 rounded-sm bg-linear-to-r from-(--ganho) to-(--perda) opacity-50" />Luz: sobrou ou faltou no mês</li>
+)
+
+export function GraficoMeses({ meses, dias }: { meses: Mes[]; dias: Dia[] }) {
+  const saldos = meses.map((m) => fluxoDoMes(dias, m.mes)).map((v) => v.entradas - v.saidas)
+  const maiorSaldo = Math.max(...saldos.map(Math.abs))
   const [ref, largura] = useLargura()
   const [ativo, setAtivo] = useState<number | null>(null)
   const colunas = meses.map((m) => TIPOS.map((t) => m.categorias.filter((c) => c.tipo === t.valor).reduce((s, c) => s + daApi(c.destinado), 0)))
@@ -73,6 +94,7 @@ export function GraficoMeses({ meses }: { meses: Mes[] }) {
             {t.plural}
           </li>
         ))}
+        <LegendaSombra />
       </ul>
       <div ref={ref} className="relative" onPointerLeave={() => setAtivo(null)}>
         <svg width={largura} height={ALTURA} role="group" aria-label="Valor destinado por mês e tipo, em reais">
@@ -88,9 +110,10 @@ export function GraficoMeses({ meses }: { meses: Mes[] }) {
                 onFocus={() => setAtivo(i)}
                 onBlur={() => setAtivo(null)}
                 onPointerEnter={() => setAtivo(i)}
-                aria-label={`${nomeMes(meses[i].mes)}: ${TIPOS.map((t, j) => `${t.plural} ${reais(valores[j])}`).join(', ')}`}
+                aria-label={`${nomeMes(meses[i].mes)}: ${TIPOS.map((t, j) => `${t.plural} ${reais(valores[j])}`).join(', ')}, ${saldos[i] < 0 ? 'faltou' : 'sobrou'} ${reais(Math.abs(saldos[i]))}`}
               >
                 <rect x={ESQUERDA + faixa * i} y={TOPO} width={faixa} height={ALTURA - TOPO} fill={ativo === i ? 'var(--campo)' : 'transparent'} />
+                <Sombra x={ESQUERDA + faixa * i + 2} w={faixa - 4} pe={BASE} topo={TOPO} saldo={saldos[i]} de={maiorSaldo} />
                 {valores.map((v, j) => {
                   if (!v) return null
                   const antes = valores.slice(0, j).reduce((a, b) => a + b, 0)
@@ -109,7 +132,84 @@ export function GraficoMeses({ meses }: { meses: Mes[] }) {
           })}
         </svg>
         {ativo !== null && (
-          <Dica x={ESQUERDA + faixa * (ativo + 0.5)} largura={largura} titulo={nomeMes(meses[ativo].mes)} linhas={TIPOS.map((t, j) => [t.plural, colunas[ativo][j]])} />
+          <Dica x={ESQUERDA + faixa * (ativo + 0.5)} largura={largura} titulo={nomeMes(meses[ativo].mes)} linhas={[...TIPOS.map((t, j): [ReactNode, number] => [t.plural, colunas[ativo][j]]), [saldos[ativo] < 0 ? 'Faltou' : 'Sobrou', Math.abs(saldos[ativo])]]} />
+        )}
+      </div>
+    </figure>
+  )
+}
+
+const MEIO_FIO = 4
+
+/** Entradas sobem e saídas descem a partir do zero: a direção diz o mesmo que a cor. Barras de vidro, mais cheias quanto maior o valor. Escolher um mês o abre no calendário. */
+export function GraficoFluxo({ dias, meses, mes, aoEscolher }: { dias: Dia[]; meses: string[]; mes: string; aoEscolher: (mes: string) => void }) {
+  const [ref, largura] = useLargura()
+  // Ao lado do calendário, acompanha a altura dele.
+  const altura = largura > 480 ? 340 : ALTURA, base = altura - (ALTURA - BASE)
+  const [ativo, setAtivo] = useState<number | null>(null)
+  const valores = meses.map((m) => fluxoDoMes(dias, m))
+  const cima = Math.max(...valores.map((v) => v.entradas)), baixo = Math.max(...valores.map((v) => v.saidas))
+  const maior = Math.max(cima, baixo)
+  const saldos = valores.map((v) => v.entradas - v.saidas)
+  const maiorSaldo = Math.max(...saldos.map(Math.abs))
+  const passo = escala(maior)[1]
+  const acima = Math.max(1, Math.ceil(cima / passo)), abaixo = Math.ceil(baixo / passo)
+  const marcas = Array.from({ length: acima + abaixo + 1 }, (_, i) => (i - abaixo) * passo)
+  const y = (v: number) => TOPO + ((acima * passo - v) / ((acima + abaixo) * passo)) * (base - TOPO)
+  const faixa = (largura - ESQUERDA) / meses.length
+  const barra = Math.min(20, faixa * 0.42)
+  const intervalo = Math.ceil(30 / faixa)
+  const compacto = maior >= 1000000
+  return (
+    <figure>
+      <ul className="mb-3 flex flex-wrap gap-x-4 gap-y-1 text-[13px] text-apoio">
+        <li className="flex items-center gap-1.5"><span className="size-3 rounded-sm bg-(--ganho)" />Entradas, para cima</li>
+        <li className="flex items-center gap-1.5"><span className="size-3 rounded-sm bg-(--perda)" />Saídas, para baixo</li>
+        <LegendaSombra />
+      </ul>
+      <div ref={ref} className="relative" onPointerLeave={() => setAtivo(null)}>
+        <svg width={largura} height={altura} role="group" aria-label="Entradas e saídas por mês, em reais">
+          <defs>
+            <linearGradient id="brilho-barra"><stop offset="0" stopColor="#fff" stopOpacity="0.5" /><stop offset="0.35" stopColor="#fff" stopOpacity="0.08" /><stop offset="0.8" stopColor="#fff" stopOpacity="0" /><stop offset="1" stopColor="#fff" stopOpacity="0.28" /></linearGradient>
+          </defs>
+          {marcas.map((m) => (
+            <g key={m}>
+              <line x1={ESQUERDA} x2={largura} y1={y(m)} y2={y(m)} stroke={m ? 'var(--linha)' : 'var(--apoio)'} />
+              <text x={ESQUERDA - 8} y={y(m) + 4} textAnchor="end" fontSize="12" fill="var(--apoio)" className="numeros">
+                {Math.abs(m / 100).toLocaleString('pt-BR', { notation: compacto ? 'compact' : 'standard', maximumFractionDigits: 1 })}
+              </text>
+            </g>
+          ))}
+          {valores.map((v, i) => {
+            const x = ESQUERDA + faixa * i + (faixa - barra) / 2
+            const escolhido = meses[i] === mes
+            const desenhar = (valor: number, cor: string, lado: 1 | -1) => {
+              if (!valor) return null
+              const zero = y(0) - lado, h = Math.max(Math.abs(y(valor * lado) - zero), 2), r = Math.min(MEIO_FIO, h)
+              const d = `M${x} ${zero}v${-lado * (h - r)}q0 ${-lado * r} ${r} ${-lado * r}h${barra - 2 * r}q${r} 0 ${r} ${lado * r}V${zero}Z`
+              return <g key={cor}><path d={d} fill={cor} fillOpacity={0.3 + (0.6 * forcaDoValor(valor, maior)) / 100} /><path d={d} fill="url(#brilho-barra)" /></g>
+            }
+            return (
+              <g
+                key={meses[i]} tabIndex={0} role="button" aria-pressed={escolhido} className="cursor-pointer"
+                aria-label={`${nomeMes(meses[i])}: entradas ${reais(v.entradas)}, saídas ${reais(v.saidas)}`}
+                onFocus={() => setAtivo(i)} onBlur={() => setAtivo(null)} onPointerEnter={() => setAtivo(i)}
+                onClick={() => aoEscolher(meses[i])}
+                onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); aoEscolher(meses[i]) } }}
+              >
+                <rect x={ESQUERDA + faixa * i} y={TOPO - 4} width={faixa} height={altura - TOPO + 4} rx="10" fill={escolhido || ativo === i ? 'var(--campo)' : 'transparent'} />
+                <Sombra x={ESQUERDA + faixa * i + 2} w={faixa - 4} pe={y(0)} topo={saldos[i] > 0 ? TOPO : base} saldo={saldos[i]} de={maiorSaldo} />
+                {desenhar(v.entradas, 'var(--ganho)', 1)}
+                {desenhar(v.saidas, 'var(--perda)', -1)}
+                {(meses.length - 1 - i) % intervalo === 0 && (
+                  <text x={x + barra / 2} y={altura - 10} textAnchor="middle" fontSize="12" fontWeight={escolhido ? 700 : 400} fill={escolhido ? 'var(--tinta)' : 'var(--apoio)'}>{mesCurto(meses[i])}</text>
+                )}
+              </g>
+            )
+          })}
+        </svg>
+        {ativo !== null && (
+          <Dica x={ESQUERDA + faixa * (ativo + 0.5)} largura={largura} titulo={nomeMes(meses[ativo])} linhas={[['Entradas', valores[ativo].entradas], ['Saídas', valores[ativo].saidas], [saldos[ativo] < 0 ? 'Faltou' : 'Sobrou', Math.abs(saldos[ativo])]]} />
         )}
       </div>
     </figure>

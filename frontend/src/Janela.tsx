@@ -133,6 +133,7 @@ export function Janela({ volta = false, impulso }: { volta?: boolean; impulso?: 
       const lugar = x.v || y.v ? `${x.v.toFixed(2)}px ${y.v.toFixed(2)}px` : ''
       janela.style.translate = lugar
       janela.style.transform = quieta ? '' : `perspective(1200px) rotateX(${rx.v.toFixed(3)}deg) rotateY(${ry.v.toFixed(3)}deg) rotate(${rz.v.toFixed(3)}deg)`
+      janela.dispatchEvent(new CustomEvent('fluxa-inclina', { detail: { x: ry.v, y: -rx.v } }))
       // Só quando sai do lugar o vidro lê de novo o que está atrás dele; a inclinação usa a mesma imagem.
       if (lugar !== ultimo || quieta) medir()
       ultimo = lugar

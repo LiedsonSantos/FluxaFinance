@@ -3,7 +3,7 @@ import { GlassButton } from '@/components/liquid-glass'
 import { toast } from '@/components/liquid-glass/glass-toast'
 import { api, dataHora, type Distribuicao, type Movimentacao, type Versao } from './lib/api'
 import { daApi, reais } from './lib/dinheiro'
-import { Dialogo, Fluxo, NEUTRO, SECUNDARIO, SobDemanda, Vazio } from './ui'
+import { corDoFluxo, Dialogo, NEUTRO, SECUNDARIO, SobDemanda, Vazio } from './ui'
 
 type Props = { operacoes: Distribuicao[]; aoEditar?: (d: Distribuicao) => void; aoMudar?: () => Promise<void> }
 
@@ -13,7 +13,6 @@ const situacao = (d: Distribuicao) =>
 /** Cada distribuição continua consultável. Sem `aoEditar`, a lista é só leitura. */
 export function Operacoes({ operacoes, aoEditar, aoMudar }: Props) {
   const [cancelando, setCancelando] = useState<Distribuicao | null>(null)
-  const maior = Math.max(0, ...operacoes.map((d) => daApi(d.totalDistribuido)))
   if (!operacoes.length) return <Vazio titulo="Nenhuma distribuição neste mês." />
   return (
     <>
@@ -22,7 +21,7 @@ export function Operacoes({ operacoes, aoEditar, aoMudar }: Props) {
           <li key={d.id} className="py-4">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
-                <p className="font-semibold">{d.canceladaEm ? reais(daApi(d.totalDistribuido)) : <Fluxo valor={daApi(d.totalDistribuido)} de={maior} />} <span className="font-normal text-apoio">de {reais(daApi(d.valorDisponivel))}</span></p>
+                <p className="font-semibold">{reais(daApi(d.totalDistribuido))} <span className="font-normal text-apoio">de {reais(daApi(d.valorDisponivel))}</span></p>
                 <p className="text-sm text-apoio">Distribuição {d.id}, {dataHora(d.distribuidoEm)}{situacao(d)}</p>
               </div>
               {aoEditar && !d.canceladaEm && (
@@ -76,12 +75,12 @@ export function Movimentos({ lista }: { lista: Movimentacao[] }) {
   return (
     <ul className="max-h-96 divide-y divide-linha overflow-y-auto">
       {lista.map((m) => (
-        <li key={m.id} className="flex items-baseline justify-between gap-3 py-2.5 text-[15px]">
+        <li key={m.id} className={`brilho ${m.tipo === 'ENTRADA' ? 'entra' : 'sai'} flex items-baseline justify-between gap-3 py-2.5 text-[15px]`} style={corDoFluxo({ valor: daApi(m.valor), de: maior })}>
           <span className="min-w-0">
             <span className="block break-words">{m.descricao || (m.tipo === 'ENTRADA' ? 'Entrada' : 'Retirada')}</span>
             <span className="text-[13px] text-apoio">{dataHora(m.dataHora)}</span>
           </span>
-          <span className="numeros shrink-0 pr-1 font-medium"><Fluxo valor={m.tipo === 'ENTRADA' ? daApi(m.valor) : -daApi(m.valor)} de={maior}>{m.tipo === 'ENTRADA' ? '+' : '−'} {reais(daApi(m.valor))}</Fluxo></span>
+          <span className="numeros shrink-0 pr-1 font-medium">{m.tipo === 'ENTRADA' ? '+' : '−'} {reais(daApi(m.valor))}</span>
         </li>
       ))}
     </ul>

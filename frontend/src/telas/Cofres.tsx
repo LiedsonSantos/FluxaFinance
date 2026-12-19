@@ -8,8 +8,8 @@ import type { TelaProps } from '../App'
 import { Janela } from '../Janela'
 import { Movimentos } from '../Operacoes'
 import { api, dataCurta, tipoDe, type Categoria, type Movimentacao } from '../lib/api'
-import { daApi, nivelDoCofre, porcento, reais } from '../lib/dinheiro'
-import { Dialogo, Marca, NEUTRO, PRINCIPAL, SECUNDARIO, TituloTela, Vazio, VIDRO } from '../ui'
+import { daApi, forcaDoValor, nivelDoCofre, porcento, reais } from '../lib/dinheiro'
+import { Dialogo, Marca, NEUTRO, PRINCIPAL, SECUNDARIO, TituloTela, Vazio, Vidro, VIDRO } from '../ui'
 import { ExcluirCategoria, FormularioCategoria, FormularioMovimento } from './FormulariosCofre'
 
 const LENTE = { ...VIDRO, bendDepth: 0.4, refraction: 1, dark: { ...VIDRO.dark, tint: 0.04 } }
@@ -134,10 +134,10 @@ export function Cofres({ dados, recarregar }: TelaProps) {
               const maior = daApi(x.maiorSaldoCofre)
               const nivel = nivelDoCofre(valor, meta, maior)
               return (
-                <li key={x.id} className="relative rounded-[24px]" onPointerEnter={() => setPerto(x.id)} onFocus={() => setPerto(x.id)}>
+                <li key={x.id} className="relative rounded-[24px]" onPointerEnter={(e) => { if (e.pointerType === 'mouse') setPerto(x.id) }} onFocus={() => setPerto(x.id)}>
                   <Janela volta />
                   <button
-                    type="button" aria-pressed={x.id === c.id} aria-haspopup="menu" onClick={() => abrirMenu(x.id)}
+                    type="button" aria-pressed={x.id === c.id} onClick={() => setSelecionada(x.id)}
                     className="w-full rounded-[24px] p-2 pb-3 text-left aria-pressed:bg-campo aria-pressed:shadow-[inset_0_0_0_2px_var(--destaque)]"
                   >
                     <Vaso nivel={nivel} cor={tipoDe(x.tipo)!.cor} />
@@ -154,7 +154,8 @@ export function Cofres({ dados, recarregar }: TelaProps) {
                       </GlassDropdownMenuContent>
                     </GlassDropdownMenu>
                   ) : (
-                    <span aria-hidden className="pointer-events-none absolute top-[158px] right-2 grid size-8 place-items-center [&_svg]:size-4"><HugeiconsIcon icon={MoreHorizontalIcon} /></span>
+                    // No celular não há mouse para trazer o botão de vidro antes do toque: os pontos já abrem o menu. Pelo teclado, o foco no bloco já o traz.
+                    <button type="button" tabIndex={-1} aria-label={`Ações de ${x.nome}`} onFocus={(e) => e.stopPropagation()} onClick={() => abrirMenu(x.id)} className="absolute top-[158px] right-2 grid size-8 place-items-center [&_svg]:size-4"><HugeiconsIcon icon={MoreHorizontalIcon} /></button>
                   )}
                 </li>
               )
@@ -165,7 +166,7 @@ export function Cofres({ dados, recarregar }: TelaProps) {
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0">
                 <h2 className="titulo flex items-center gap-2"><Marca tipo={c.tipo} /><span className="truncate">{c.nome}</span></h2>
-                <p className="mt-1 grande text-4xl">{reais(saldo)}</p>
+                <p className="mt-1 grande text-4xl"><Vidro forca={forcaDoValor(saldo, daApi(c.maiorSaldoCofre))}>{reais(saldo)}</Vidro></p>
               </div>
               <GlassDropdownMenu>
                 <GlassButtonGroup aria-label="Categoria" className={NEUTRO}>

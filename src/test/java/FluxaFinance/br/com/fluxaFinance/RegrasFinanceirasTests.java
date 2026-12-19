@@ -274,6 +274,30 @@ class RegrasFinanceirasTests {
     }
 
     @Test
+    void movimentoPorDiaNaoContaTransferenciaNemCorrecao() {
+        var a = nova("A");
+        var b = nova("B");
+        distribuirMesPassado("500", item(a, "500"));
+        var editada = distribuir("300", item(a, "300"));
+        var desfeita = distribuir("70", item(b, "70"));
+        movimentacoes.registrarEntrada(b.getCofre().getId(), rs("50"), null);
+        movimentacoes.transferirSaldo(a.getCofre().getId(), b.getCofre().getId(), rs("120"), null);
+        movimentacoes.registrarRetirada(b.getCofre().getId(), rs("30.10"), null);
+        distribuicoes.editarDistribuicao(editada.getId(), rs("300"), List.of(item(a, "250")));
+        distribuicoes.cancelarDistribuicao(desfeita.getId());
+
+        var dias = consolidacao.movimentoPorDia(2);
+        assertThat(dias).hasSize(2);
+        assertThat(dias.get(0).dia()).isEqualTo(YearMonth.now().minusMonths(1).atDay(1));
+        assertThat(dias.get(0).entradas()).isEqualByComparingTo("500");
+        assertThat(dias.get(0).saidas()).isEqualByComparingTo("0");
+        assertThat(dias.get(1).entradas()).isEqualByComparingTo("300");
+        assertThat(dias.get(1).saidas()).isEqualByComparingTo("30.10");
+        assertThat(consolidacao.movimentoPorDia(1)).hasSize(1);
+        assertThatThrownBy(() -> consolidacao.movimentoPorDia(0)).isInstanceOf(BusinessRuleException.class);
+    }
+
+    @Test
     void renomearNaoReescreveOHistorico() {
         var a = nova("Antigo");
         distribuir("10", item(a, "10"));

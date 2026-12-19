@@ -6,7 +6,7 @@ import { GlassButton, GlassCard, GlassTabs } from '@/components/liquid-glass'
 import { GlassToaster } from '@/components/liquid-glass/glass-toast'
 import { Entrada } from './Entrada'
 import { Janela } from './Janela'
-import { api, consultarEstado, sair, temSessao, type Acumulado, type Categoria, type CategoriaExcluida, type Mes, type Recomendacao } from './lib/api'
+import { api, consultarEstado, sair, temSessao, type Acumulado, type Categoria, type CategoriaExcluida, type Dia, type Mes, type Recomendacao } from './lib/api'
 import { PRINCIPAL, ROTULOS, VIDRO } from './ui'
 import { Cofres } from './telas/Cofres'
 import { Historico } from './telas/Historico'
@@ -14,7 +14,7 @@ import { Planejar } from './telas/Planejar'
 import { Planilha } from './telas/Planilha'
 import { Resumo } from './telas/Resumo'
 
-export type Dados = { categorias: Categoria[]; meses: Mes[]; acumulado: Acumulado; recomendacoes: Recomendacao[]; excluidas: CategoriaExcluida[] }
+export type Dados = { categorias: Categoria[]; meses: Mes[]; acumulado: Acumulado; recomendacoes: Recomendacao[]; excluidas: CategoriaExcluida[]; dias: Dia[] }
 export type TelaProps = { dados: Dados; recarregar: () => Promise<void>; ir: (tela: Tela) => void }
 
 const TELAS = [
@@ -85,11 +85,11 @@ function Painel() {
   const carregado = useRef(false)
   const recarregar = useCallback(async () => {
     try {
-      const [categorias, meses, acumulado, recomendacoes, excluidas] = await Promise.all([
+      const [categorias, meses, acumulado, recomendacoes, excluidas, dias] = await Promise.all([
         api<Categoria[]>('/categorias'), api<Mes[]>('/meses?quantidade=12'), api<Acumulado>('/meses/acumulado'),
-        api<Recomendacao[]>('/planejamento/recomendacoes'), api<CategoriaExcluida[]>('/historico/categorias'),
+        api<Recomendacao[]>('/planejamento/recomendacoes'), api<CategoriaExcluida[]>('/historico/categorias'), api<Dia[]>('/meses/dias?quantidade=12'),
       ])
-      const mostrar = () => { setDados({ categorias, meses, acumulado, recomendacoes, excluidas }); setErro('') }
+      const mostrar = () => { setDados({ categorias, meses, acumulado, recomendacoes, excluidas, dias }); setErro('') }
       if (carregado.current) mostrar()
       else trocar(mostrar)
       carregado.current = true

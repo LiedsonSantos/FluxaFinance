@@ -8,8 +8,9 @@ import type { GlassOptics } from '@/components/liquid-glass/glass-layer'
 import { GlassDialog, GlassDialogClose, GlassDialogContent, GlassDialogDescription, GlassDialogFooter, GlassDialogTitle } from '@/components/liquid-glass/glass-dialog'
 import { Janela } from './Janela'
 import { GlassSelect } from '@/components/liquid-glass/glass-select'
-import { forcaDoValor, lerDinheiro, paraCampo, reais, type Centavos } from './lib/dinheiro'
+import { forcaDoValor, lerDinheiro, paraCampo, type Centavos } from './lib/dinheiro'
 import { api, tipoDe, type Tipo } from './lib/api'
+import { vidrar } from './vidro'
 
 const entrada = 'h-11 w-full rounded-full bg-current/8 px-4 text-base outline-offset-2 placeholder:opacity-60 disabled:opacity-50'
 // Tingido: não relê a página atrás a cada campo, o que travava a abertura das janelas.
@@ -124,7 +125,7 @@ export function Chave({ rotulo, ligada, aoMudar, disabled }: { rotulo: string; l
 }
 
 const dia = (texto: string) => new Date(`${texto}T12:00:00`)
-const SEMANA = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb']
+export const SEMANA = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb']
 const SETAS: Record<string, number> = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 }
 
 /** Um mês por vez, sempre com seis semanas, para nada mudar de lugar. Dias que já passaram não podem ser escolhidos. */
@@ -278,24 +279,32 @@ export function Marca({ tipo }: { tipo: Tipo | null }) {
 
 /** Positivo é dinheiro que entra, negativo é dinheiro que sai; `de` é o maior valor do mesmo quadro. */
 type FluxoProps = { valor: Centavos; de: Centavos }
-const corDoFluxo = ({ valor, de }: FluxoProps) => ({ '--forca': `${forcaDoValor(valor, de)}%` }) as CSSProperties
-const sentido = (valor: Centavos) => (valor < 0 ? 'sai' : 'entra')
+export const corDoFluxo = ({ valor, de }: FluxoProps) => ({ '--forca': `${forcaDoValor(valor, de)}%` }) as CSSProperties
+export const sentido = (valor: Centavos) => (valor < 0 ? 'sai' : 'entra')
 
-/** Um valor em verde ou vermelho, mais vivo quanto maior. Zero fica na cor do texto em volta. */
-export function Fluxo({ valor, de, children = reais(Math.abs(valor)) }: FluxoProps & { children?: ReactNode }) {
-  return <span className={valor ? `fluxo ${sentido(valor)}` : undefined} style={corDoFluxo({ valor, de })}>{children}</span>
+/** Um número em vidro líquido (vidro.ts), mais claro e com mais refração quanto maior a `forca` (0 a 100). O texto continua na página, para leitores de tela e para copiar. */
+export function Vidro({ forca, children }: { forca: number; children: ReactNode }) {
+  const texto = useRef<HTMLSpanElement>(null), tela = useRef<HTMLCanvasElement>(null)
+  const peca = useRef<ReturnType<typeof vidrar>>(null)
+  useEffect(() => {
+    peca.current = vidrar(texto.current!, tela.current!)
+    return () => { peca.current?.desfazer(); peca.current = null }
+  }, [])
+  useEffect(() => peca.current?.atualizar(forca))
+  return <span className="vidro"><span ref={texto} className="inline-block">{children}</span><canvas ref={tela} aria-hidden width="0" height="0" /></span>
 }
 
-/** A luz do valor no vidro do cartão. */
+/** A luz do valor no pé do cartão: verde para o que entra, vermelha para o que sai, mais forte quanto maior. O número em si não muda de cor. */
 export function Luz({ valor, de }: FluxoProps) {
   return <span aria-hidden className={`luz ${sentido(valor)}`} style={corDoFluxo({ valor, de })} />
 }
 
-export function Numero({ rotulo, valor, nota }: { rotulo: string; valor: ReactNode; nota?: ReactNode }) {
+/** `forca` é a do vidro (0 a 100). */
+export function Numero({ rotulo, valor, forca = 40, nota }: { rotulo: string; valor: string; forca?: number; nota?: ReactNode }) {
   return (
     <div>
       <dt className="text-sm text-apoio">{rotulo}</dt>
-      <dd className="grande mt-0.5 text-[1.375rem] max-[374px]:text-lg">{valor}</dd>
+      <dd className="grande mt-0.5 text-[1.375rem] max-[374px]:text-lg"><Vidro forca={forca}>{valor}</Vidro></dd>
       {nota && <dd className="text-[13px] text-apoio">{nota}</dd>}
     </div>
   )

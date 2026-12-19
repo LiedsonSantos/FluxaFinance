@@ -8,7 +8,7 @@ import { Janela } from '../Janela'
 import { Operacoes } from '../Operacoes'
 import { api, faltaDosFixos, nomeMes, type Distribuicao, type Proposta } from '../lib/api'
 import { daApi, paraApi, porcento, reais, type Centavos } from '../lib/dinheiro'
-import { CampoDinheiro, EntradaDinheiro, Fluxo, Marca, NEUTRO, PRINCIPAL, SECUNDARIO, TituloTela, Vazio } from '../ui'
+import { CampoDinheiro, EntradaDinheiro, Marca, NEUTRO, PRINCIPAL, SECUNDARIO, TituloTela, Vazio } from '../ui'
 
 /** Quanto tempo o botão fica em "Salvo" antes de voltar ao normal. */
 const SALVO = 1800
@@ -166,7 +166,7 @@ export function Planilha({ dados, recarregar, ir }: TelaProps) {
             </table>
             <div className="mt-4 flex flex-wrap items-center justify-between gap-4 border-t border-linha pt-4">
               <div aria-live="polite">
-                <p className="text-lg font-semibold"><Fluxo valor={total} de={disponivel ?? 0} /> destinados</p>
+                <p className="text-lg font-semibold">{reais(total)} destinados</p>
                 <p className={(resto < 0 && disponivel !== 0) || invalido ? 'font-medium text-erro' : 'text-apoio'}>
                   {invalido ? 'Corrija os valores marcados.' : resto < 0 && disponivel === 0 ? 'Informe quanto você quer distribuir.' : resto < 0 ? `Passou ${reais(-resto)} do valor disponível.` : `${reais(resto)} sem destino`}
                 </p>

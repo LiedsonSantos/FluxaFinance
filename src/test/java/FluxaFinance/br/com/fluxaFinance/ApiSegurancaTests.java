@@ -92,7 +92,7 @@ class ApiSegurancaTests {
         assertThat(campo(logado("GET", "/api/cofres/" + cofreA, null).body(), "saldoAtual")).isEqualTo("200.00");
 
         for (String r : new String[]{"/api/categorias", "/api/cofres", "/api/cofres/" + cofreA + "/movimentacoes", "/api/distribuicoes?mes=" + YearMonth.now(),
-                "/api/meses", "/api/meses/" + YearMonth.now(), "/api/meses/acumulado", "/api/planejamento/recomendacoes",
+                "/api/meses", "/api/meses/" + YearMonth.now(), "/api/meses/acumulado", "/api/meses/dias", "/api/planejamento/recomendacoes",
                 "/api/planejamento/projecoes/" + idB + "?contribuicao=50&meses=24", "/api/transferencias", "/api/historico/categorias"}) {
             var resposta = logado("GET", r, null);
             assertThat(resposta.statusCode()).as(r + " " + resposta.body()).isEqualTo(200);
