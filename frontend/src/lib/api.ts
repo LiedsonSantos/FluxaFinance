@@ -80,6 +80,9 @@ export async function api<T = void>(rota: string, metodo = 'GET', corpo?: unknow
   throw new Error(detalhes || erro?.message || 'Não foi possível concluir. Tente de novo.')
 }
 
+export type Estado = { contaCriada: boolean; teste: boolean }
+export const consultarEstado = () => api<Estado>('/auth/status')
+
 export async function autenticar(email: string, senha: string) {
   const { accessToken } = await api<{ accessToken: string }>('/auth/login', 'POST', { email, senha })
   return accessToken

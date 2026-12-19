@@ -15,6 +15,13 @@ export const porcento = (parte: number, total: number) =>
 export const nivelDoCofre = (saldo: Centavos, meta: Centavos | null, maiorSaldo: Centavos) =>
   saldo <= 0 ? 0 : saldo / Math.max(saldo, maiorSaldo, meta ?? 0)
 
+/**
+ * Quanta cor um valor que entra ou sai recebe, de 0 a 100: maior em relação à `referencia` (o maior valor do mesmo quadro), mais viva.
+ * A raiz separa melhor os valores pequenos, e o mínimo de 35 deixa ver se é ganho ou perda. Zero não tem cor.
+ */
+export const forcaDoValor = (valor: Centavos, referencia: Centavos) =>
+  valor === 0 ? 0 : Math.round(35 + 65 * Math.sqrt(Math.min(1, Math.abs(valor) / Math.max(Math.abs(referencia), 1))))
+
 /** Lê "1.234,56", "1234,5", "1234.56" e "R$ 10". Devolve null quando não é um valor válido. */
 export function lerDinheiro(texto: string): Centavos | null {
   let t = texto.replace(/R\$|\s/g, '')

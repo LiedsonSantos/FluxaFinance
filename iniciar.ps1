@@ -1,8 +1,8 @@
-﻿# Inicia o FluxaFinance. Com -Celular, aceita também outros aparelhos da mesma rede. Na primeira vez, cria as chaves em .env.local (fora do Git) e compila o programa.
-param([switch]$SemNavegador, [switch]$Celular)
+﻿# Inicia o FluxaFinance. Com -Celular, aceita também outros aparelhos da mesma rede. Com -Teste, usa um banco só na memória, em outra porta. Na primeira vez, cria as chaves em .env.local (fora do Git) e compila o programa.
+param([switch]$SemNavegador, [switch]$Celular, [switch]$Teste)
 $ErrorActionPreference = 'Stop'
 Set-Location $PSScriptRoot
-$endereco = 'http://127.0.0.1:8080'
+$endereco = if ($Teste) { 'http://127.0.0.1:8081' } else { 'http://127.0.0.1:8080' }
 
 function Get-ContaCriada {
     try { (Invoke-RestMethod "$endereco/api/auth/status" -TimeoutSec 2).contaCriada } catch { $null }
@@ -34,7 +34,7 @@ if ($null -ne (Get-ContaCriada)) {
     exit 0
 }
 
-if (-not (Test-Path .env.local)) {
+if (-not $Teste -and -not (Test-Path .env.local)) {
     $gerador = [Security.Cryptography.RandomNumberGenerator]::Create()
     $linhas = foreach ($nome in 'FLUXA_JWT_SECRET', 'FLUXA_BOOTSTRAP_KEY') {
         $bytes = New-Object byte[] 32
@@ -44,11 +44,18 @@ if (-not (Test-Path .env.local)) {
     [IO.File]::WriteAllLines("$PSScriptRoot\.env.local", $linhas)
 }
 # Variáveis já definidas no computador têm preferência sobre o arquivo.
-foreach ($linha in Get-Content .env.local) {
+foreach ($linha in $(if (-not $Teste) { Get-Content .env.local })) {
     $nome, $valor = $linha -split '=', 2
     if ($nome -like 'FLUXA_*' -and -not [Environment]::GetEnvironmentVariable($nome)) {
         [Environment]::SetEnvironmentVariable($nome, $valor)
     }
+}
+
+# O teste não usa nada do .env.local: banco em application-teste.properties e uma chave de sessão nova a cada vez.
+if ($Teste) {
+    $bytes = New-Object byte[] 32
+    [Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($bytes)
+    $env:FLUXA_JWT_SECRET = [Convert]::ToBase64String($bytes)
 }
 
 if ($Celular) { $env:FLUXA_ENDERECO = '0.0.0.0' }
@@ -61,6 +68,11 @@ $programa = Get-ChildItem target\*.jar -ErrorAction SilentlyContinue | Select-Ob
 if (-not $programa -or -not (Test-Path $marca) -or ($fontes | Where-Object LastWriteTime -gt (Get-Item $marca).LastWriteTime)) {
     foreach ($comando in 'java', 'npm.cmd') {
         if (-not (Get-Command $comando -ErrorAction SilentlyContinue)) { throw "Falta instalar: $comando (são necessários Java 25 e Node.js 22)." }
+    }
+    # Aberto (o normal ou o de teste), o programa não pode ser substituído.
+    if ($programa) {
+        try { [IO.File]::Open($programa.FullName, 'Open', 'ReadWrite', 'None').Close() }
+        catch { throw 'O código mudou e o programa precisa ser compilado de novo. Feche a outra janela do FluxaFinance e tente outra vez.' }
     }
     Write-Host 'Compilando o FluxaFinance. Isso acontece na primeira vez e quando o código muda.'
     $inicio = Get-Date
@@ -78,7 +90,9 @@ if (-not $programa -or -not (Test-Path $marca) -or ($fontes | Where-Object LastW
     (Get-Item $marca).LastWriteTime = $inicio
 }
 
-$processo = Start-Process java -ArgumentList '-jar', "`"$($programa.FullName)`"" -NoNewWindow -PassThru
+$argumentos = @('-jar', "`"$($programa.FullName)`"")
+if ($Teste) { $argumentos += '--spring.profiles.active=teste' }
+$processo = Start-Process java -ArgumentList $argumentos -NoNewWindow -PassThru
 try {
     while ($null -eq ($conta = Get-ContaCriada)) {
         if ($processo.HasExited) { throw 'O FluxaFinance não abriu. A causa está nas mensagens acima.' }
@@ -86,7 +100,8 @@ try {
     }
     Write-Host "`nFluxa aberto em $endereco. Feche esta janela para encerrar."
     if ($Celular) { Show-EnderecoCelular }
-    if (-not $conta) { Write-Host "`nChave de instalação, para criar sua conta:`n$env:FLUXA_BOOTSTRAP_KEY`n" }
+    if ($Teste) { Write-Host 'AMBIENTE DE TESTE: tudo o que você fizer some quando esta janela fechar. Seus dados de verdade não são usados.' }
+    elseif (-not $conta) { Write-Host "`nChave de instalação, para criar sua conta:`n$env:FLUXA_BOOTSTRAP_KEY`n" }
     if (-not $SemNavegador) { Start-Process $endereco }
     $processo.WaitForExit()
 } finally {

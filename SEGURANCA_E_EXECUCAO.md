@@ -8,13 +8,17 @@ Na primeira vez ele gera as chaves em `.env.local`, compila o programa, abre `ht
 
 Para abrir também no celular, use `iniciar-celular.cmd`: a janela mostra o endereço. O celular precisa estar na mesma rede. A conexão não é criptografada; use só em rede de confiança.
 
+## Testar sem gravar nada
+
+Abra `iniciar-teste.cmd` e clique em **Entrar no teste**. O banco existe só na memória: começa com categorias de exemplo e some ao fechar a janela. Ele usa a porta 8081 e não lê o banco do `.env.local`, então pode ficar aberto junto com o FluxaFinance de verdade. A tela mostra "Teste: nada é salvo".
+
 ## Dados e cópia de segurança
 
 Os dados ficam em `dados/fluxa.mv.db`. Para guardar uma cópia, feche o FluxaFinance e copie a pasta `dados`.
 
 O endereço padrão do banco usa `WRITE_DELAY=0` e `REUSE_SPACE=FALSE`. Não remova: sem a primeira, uma queda de energia apagou operações já confirmadas nos testes; sem a segunda, fechar o programa à força fez o banco voltar a uma versão antiga.
 
-Para usar PostgreSQL, acrescente ao `.env.local`: `FLUXA_DB_URL=jdbc:postgresql://localhost:5432/fluxa`, `FLUXA_DB_USER` e `FLUXA_DB_PASSWORD`. Essa opção ainda não foi testada.
+Para usar PostgreSQL, acrescente ao `.env.local`: `FLUXA_DB_URL=jdbc:postgresql://localhost:5432/fluxa`, `FLUXA_DB_USER` e `FLUXA_DB_PASSWORD`.
 
 ## Chaves
 

@@ -5,7 +5,7 @@ import { Janela } from '../Janela'
 import { api, dataCurta, mesCurto, nomeMes, type Distribuicao, type Movimentacao, type Tipo } from '../lib/api'
 import { daApi, reais } from '../lib/dinheiro'
 import { Movimentos, Operacoes } from '../Operacoes'
-import { Escolha, Marca, Numero, SobDemanda, TituloTela, Vazio } from '../ui'
+import { Escolha, Fluxo, Marca, Numero, SobDemanda, TituloTela, Vazio } from '../ui'
 
 export function Historico({ dados }: TelaProps) {
   const { meses, acumulado, excluidas } = dados
@@ -25,6 +25,10 @@ export function Historico({ dados }: TelaProps) {
   // O cofre é a chave: continua o mesmo se a categoria mudar de nome ou for excluída. Vale o nome mais recente.
   const linhas = new Map<number, { nome: string; tipo: Tipo | null }>()
   for (const m of meses) for (const c of m.categorias) if (c.destinado) linhas.set(c.cofreId, { nome: c.nome, tipo: c.tipo })
+  const maiorCelula = Math.max(0, ...meses.flatMap((m) => m.categorias.map((c) => daApi(c.destinado))))
+  const maiorMes = Math.max(0, ...meses.map((m) => daApi(m.totalDistribuido)))
+  const [distribuido, porFora, gasto] = [acumulado.totalDistribuido, acumulado.entradasManuais, acumulado.totalRetirado].map(daApi)
+  const maiorTotal = Math.max(distribuido, porFora, gasto)
 
   return (
     <>
@@ -32,9 +36,9 @@ export function Historico({ dados }: TelaProps) {
       <section className="painel"><Janela volta />
         <h2 className="titulo mb-4">Desde o começo</h2>
         <dl className="grid grid-cols-2 gap-5 lg:grid-cols-4">
-          <Numero rotulo="Distribuído" valor={reais(daApi(acumulado.totalDistribuido))} />
-          <Numero rotulo="Guardado por fora" valor={reais(daApi(acumulado.entradasManuais))} nota="Entradas sem distribuição" />
-          <Numero rotulo="Gasto ou retirado" valor={reais(daApi(acumulado.totalRetirado))} />
+          <Numero rotulo="Distribuído" valor={<Fluxo valor={distribuido} de={maiorTotal} />} />
+          <Numero rotulo="Guardado por fora" valor={<Fluxo valor={porFora} de={maiorTotal} />} nota="Entradas sem distribuição" />
+          <Numero rotulo="Gasto ou retirado" valor={<Fluxo valor={-gasto} de={maiorTotal} />} />
           <Numero rotulo="Saldo nos cofres" valor={reais(daApi(acumulado.saldoCofres))} nota="Transferências não somam" />
         </dl>
       </section>
@@ -56,11 +60,11 @@ export function Historico({ dados }: TelaProps) {
                       <td className="whitespace-nowrap"><span className="flex items-center gap-2"><Marca tipo={l.tipo} />{l.nome}</span></td>
                       {meses.map((m) => {
                         const valor = daApi(m.categorias.find((c) => c.cofreId === cofreId)?.destinado ?? 0)
-                        return <td key={m.mes} className={`valor ${valor ? '' : 'text-apoio'}`}>{valor ? reais(valor) : '0'}</td>
+                        return <td key={m.mes} className={`valor ${valor ? '' : 'text-apoio'}`}>{valor ? <Fluxo valor={valor} de={maiorCelula} /> : '0'}</td>
                       })}
                     </tr>
                   ))}
-                  <tr className="font-semibold"><td>Total</td>{meses.map((m) => <td key={m.mes} className="valor">{m.totalDistribuido ? reais(daApi(m.totalDistribuido)) : '0'}</td>)}</tr>
+                  <tr className="font-semibold"><td>Total</td>{meses.map((m) => <td key={m.mes} className="valor">{m.totalDistribuido ? <Fluxo valor={daApi(m.totalDistribuido)} de={maiorMes} /> : '0'}</td>)}</tr>
                 </tbody>
               </table>
             </div>

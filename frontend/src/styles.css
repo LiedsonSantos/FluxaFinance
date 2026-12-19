@@ -1,7 +1,7 @@
 @import 'tailwindcss';
 @import '@fontsource-variable/inter/opsz.css';
 
-/* Só branco, preto e os cinzas entre eles. O tema segue o sistema operacional. */
+/* Só branco, preto e os cinzas entre eles; a única cor é a do dinheiro que entra (--ganho) ou sai (--perda). O tema segue o sistema operacional. */
 :root {
   --arte: url('./fundo/claro.webp');
   --fundo: #ffffff;
@@ -16,6 +16,8 @@
   --despesa: #1d1d1f;
   --objetivo: #86868b;
   --reserva: #d2d2d7;
+  --ganho: #08752f;
+  --perda: #c2141b;
 }
 @media (prefers-color-scheme: dark) {
   :root {
@@ -32,6 +34,8 @@
     --despesa: #f5f5f7;
     --objetivo: #8e8e93;
     --reserva: #48484a;
+    --ganho: #30d158;
+    --perda: #ff6961;
   }
 }
 @theme inline {
@@ -68,6 +72,12 @@
   .tabela tbody tr:hover { background: var(--campo); }
   .tabela :is(th, td):last-child { padding-right: 0; }
 }
+/* Dinheiro que entra ou sai (Fluxo e Luz, em ui.tsx). --forca vai do cinza à cor cheia conforme o tamanho do valor, e as duas pontas têm contraste de leitura. */
+.entra { --cor: var(--ganho); }
+.sai { --cor: var(--perda); }
+.fluxo { color: color-mix(in oklab, var(--cor) var(--forca), var(--apoio)); transition: color 0.6s; }
+/* A mesma cor como luz que atravessa o vidro do cartão, vinda de baixo. */
+.luz { position: absolute; inset: 0; z-index: -1; border-radius: inherit; pointer-events: none; opacity: var(--forca); background: radial-gradient(90% 120% at 12% 115%, color-mix(in oklab, var(--cor) 34%, transparent), transparent 72%); transition: opacity 0.6s; }
 /* Sem cor de alerta, o erro se distingue pelo sinal e pelo peso. */
 .text-erro { font-weight: 600; }
 .text-erro::before { content: '!'; display: inline-grid; place-items: center; width: 1.25em; height: 1.25em; margin-right: 0.45em; border-radius: 50%; background: var(--destaque); color: var(--sobre-destaque); font-size: 0.85em; font-weight: 800; }

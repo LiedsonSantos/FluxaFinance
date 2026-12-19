@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState, type ComponentProps, type FocusEvent, type FormEvent, type KeyboardEvent, type ReactNode } from 'react'
+import { useEffect, useId, useRef, useState, type ComponentProps, type CSSProperties, type FocusEvent, type FormEvent, type KeyboardEvent, type ReactNode } from 'react'
 import { HugeiconsIcon } from '@hugeicons/react'
 import { ArrowLeft01Icon, ArrowLeftDoubleIcon, ArrowRight01Icon, ArrowRightDoubleIcon, ViewIcon, ViewOffSlashIcon } from '@hugeicons/core-free-icons'
 import { GlassSlideToConfirm } from '@/components/liquid-glass'
@@ -8,7 +8,7 @@ import type { GlassOptics } from '@/components/liquid-glass/glass-layer'
 import { GlassDialog, GlassDialogClose, GlassDialogContent, GlassDialogDescription, GlassDialogFooter, GlassDialogTitle } from '@/components/liquid-glass/glass-dialog'
 import { Janela } from './Janela'
 import { GlassSelect } from '@/components/liquid-glass/glass-select'
-import { lerDinheiro, paraCampo, type Centavos } from './lib/dinheiro'
+import { forcaDoValor, lerDinheiro, paraCampo, reais, type Centavos } from './lib/dinheiro'
 import { api, tipoDe, type Tipo } from './lib/api'
 
 const entrada = 'h-11 w-full rounded-full bg-current/8 px-4 text-base outline-offset-2 placeholder:opacity-60 disabled:opacity-50'
@@ -276,7 +276,22 @@ export function Marca({ tipo }: { tipo: Tipo | null }) {
   return <span aria-hidden className="inline-block size-3 shrink-0 rounded-full border border-tinta" style={{ background: tipoDe(tipo)?.cor ?? 'transparent' }} />
 }
 
-export function Numero({ rotulo, valor, nota }: { rotulo: string; valor: string; nota?: string }) {
+/** Positivo é dinheiro que entra, negativo é dinheiro que sai; `de` é o maior valor do mesmo quadro. */
+type FluxoProps = { valor: Centavos; de: Centavos }
+const corDoFluxo = ({ valor, de }: FluxoProps) => ({ '--forca': `${forcaDoValor(valor, de)}%` }) as CSSProperties
+const sentido = (valor: Centavos) => (valor < 0 ? 'sai' : 'entra')
+
+/** Um valor em verde ou vermelho, mais vivo quanto maior. Zero fica na cor do texto em volta. */
+export function Fluxo({ valor, de, children = reais(Math.abs(valor)) }: FluxoProps & { children?: ReactNode }) {
+  return <span className={valor ? `fluxo ${sentido(valor)}` : undefined} style={corDoFluxo({ valor, de })}>{children}</span>
+}
+
+/** A luz do valor no vidro do cartão. */
+export function Luz({ valor, de }: FluxoProps) {
+  return <span aria-hidden className={`luz ${sentido(valor)}`} style={corDoFluxo({ valor, de })} />
+}
+
+export function Numero({ rotulo, valor, nota }: { rotulo: string; valor: ReactNode; nota?: ReactNode }) {
   return (
     <div>
       <dt className="text-sm text-apoio">{rotulo}</dt>

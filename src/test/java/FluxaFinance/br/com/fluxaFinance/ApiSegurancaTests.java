@@ -49,7 +49,7 @@ class ApiSegurancaTests {
         for (String rota : new String[]{"/api/categorias", "/api/cofres", "/api/distribuicoes", "/api/meses", "/api/planejamento/recomendacoes"})
             assertThat(chamar("GET", rota, null).statusCode()).as(rota).isEqualTo(401);
         assertThat(chamar("GET", "/api/categorias", null, "Authorization", "Bearer falso").statusCode()).isEqualTo(401);
-        assertThat(chamar("GET", "/api/auth/status", null).body()).contains("false");
+        assertThat(chamar("GET", "/api/auth/status", null).body()).contains("\"contaCriada\":false", "\"teste\":true");
     }
 
     @Test @Order(2)

@@ -6,7 +6,7 @@ import { GlassButton, GlassCard, GlassTabs } from '@/components/liquid-glass'
 import { GlassToaster } from '@/components/liquid-glass/glass-toast'
 import { Entrada } from './Entrada'
 import { Janela } from './Janela'
-import { api, sair, temSessao, type Acumulado, type Categoria, type CategoriaExcluida, type Mes, type Recomendacao } from './lib/api'
+import { api, consultarEstado, sair, temSessao, type Acumulado, type Categoria, type CategoriaExcluida, type Mes, type Recomendacao } from './lib/api'
 import { PRINCIPAL, ROTULOS, VIDRO } from './ui'
 import { Cofres } from './telas/Cofres'
 import { Historico } from './telas/Historico'
@@ -68,6 +68,8 @@ function Painel() {
   const [tela, setTela] = useState(telaDaUrl)
   const [dados, setDados] = useState<Dados | null>(null)
   const [erro, setErro] = useState('')
+  const [teste, setTeste] = useState(false)
+  useEffect(() => void consultarEstado().then((s) => setTeste(s.teste), () => {}), [])
   const ir = (t: Tela) => { location.hash = t }
   useEffect(() => {
     let daqui = posicao(telaDaUrl())
@@ -108,7 +110,10 @@ function Painel() {
     <div>
       <Paisagem aba={posicao(tela) - (TELAS.length - 1) / 2} />
       <header id="topo" className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 pt-5 sm:px-6">
-        <span className="grande text-2xl">FluxaFinance</span>
+        <div>
+          <span className="grande block text-2xl">FluxaFinance</span>
+          {teste && <span className="block text-[13px] font-medium">Teste: nada é salvo</span>}
+        </div>
         <GlassButton size="lg" aria-label="Sair" className="w-12 !px-0" icon={<HugeiconsIcon icon={Logout01Icon} />} onClick={sair} />
       </header>
       <nav aria-label="Principal" className="fixed inset-x-0 top-4 z-30 mx-auto hidden w-fit md:block">{abas('md')}</nav>

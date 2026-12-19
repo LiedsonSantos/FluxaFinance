@@ -8,7 +8,7 @@ import { GraficoProjecao } from '../graficos'
 import { Janela } from '../Janela'
 import { api, nomeMes, type Projecao } from '../lib/api'
 import { daApi, paraApi, reais, type Centavos } from '../lib/dinheiro'
-import { CampoDinheiro, ESCURO, Numero, ROTULOS, TituloTela, Vazio } from '../ui'
+import { CampoDinheiro, ESCURO, Fluxo, Numero, ROTULOS, TituloTela, Vazio } from '../ui'
 
 const PERIODOS = [{ value: '6', label: '6 meses' }, { value: '12', label: '1 ano' }, { value: '36', label: '3 anos' }]
 const quando = (mes: string | null) => (mes ? nomeMes(mes) : 'Sem previsão')
@@ -72,7 +72,7 @@ export function Planejar({ dados }: TelaProps) {
                   <Numero
                     rotulo={`Estimativa para ${nomeMes(fim.mes).toLowerCase()}`}
                     valor={reais(daApi(fim.saldoSimulado))}
-                    nota={diferenca ? `${reais(Math.abs(diferenca))} a ${diferenca > 0 ? 'mais' : 'menos'} que no ritmo atual` : 'Igual ao ritmo atual'}
+                    nota={diferenca ? <><Fluxo valor={diferenca} de={daApi(fim.saldoAtual)} /> a {diferenca > 0 ? 'mais' : 'menos'} que no ritmo atual</> : 'Igual ao ritmo atual'}
                   />
                   {projecao.valorMeta !== null && <Numero rotulo="Meta com a simulação" valor={quando(projecao.metaAtingidaSimulada)} />}
                   {projecao.valorMeta !== null && <Numero rotulo="Meta no ritmo atual" valor={quando(projecao.metaAtingidaAtual)} nota={`${reais(atual)} por mês`} />}
