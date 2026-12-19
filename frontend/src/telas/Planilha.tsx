@@ -4,6 +4,7 @@ import { MagicWand01Icon } from '@hugeicons/core-free-icons'
 import { GlassActionButton, GlassButton } from '@/components/liquid-glass'
 import { toast } from '@/components/liquid-glass/glass-toast'
 import type { TelaProps } from '../App'
+import { Janela } from '../Janela'
 import { Operacoes } from '../Operacoes'
 import { api, faltaDosFixos, nomeMes, type Distribuicao, type Proposta } from '../lib/api'
 import { daApi, paraApi, porcento, reais, type Centavos } from '../lib/dinheiro'
@@ -111,7 +112,7 @@ export function Planilha({ dados, recarregar, ir }: TelaProps) {
   return (
     <>
       <TituloTela>{editando ? `Editar distribuição ${editando.id}` : 'Distribuir um valor'}</TituloTela>
-      <section className="painel">
+      <section className="painel"><Janela volta />
         {linhas.length === 0 ? (
           <Vazio titulo="Você ainda não tem categorias para receber o dinheiro.">
             <GlassButton material="tinted" className={PRINCIPAL} onClick={() => ir('cofres')}>Criar categorias</GlassButton>
@@ -184,7 +185,7 @@ export function Planilha({ dados, recarregar, ir }: TelaProps) {
         )}
         {erro && <p role="alert" className="mt-3 font-medium text-erro">{erro}</p>}
       </section>
-      <section className="painel">
+      <section className="painel"><Janela volta />
         <h2 className="titulo mb-2">Distribuições de {nomeMes(mes).toLowerCase()}</h2>
         <Operacoes operacoes={operacoes} aoEditar={editar} aoMudar={async () => { limpar(); await atualizarTudo() }} />
       </section>

@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useState } from 'react'
 import { HugeiconsIcon } from '@hugeicons/react'
-import { Delete02Icon, MoreHorizontalIcon, PencilEdit02Icon, PlusSignIcon, WaterfallDown01Icon } from '@hugeicons/core-free-icons'
+import { ArrowDataTransferHorizontalIcon, Clock01Icon, Delete02Icon, MoreHorizontalIcon, PencilEdit02Icon, PiggyBankIcon, PlusSignIcon, ShoppingBag01Icon, WaterfallDown01Icon } from '@hugeicons/core-free-icons'
 import { GlassButton, GlassButtonGroup, GlassButtonGroupItem, GlassCard } from '@/components/liquid-glass'
 import { GlassDropdownMenu, GlassDropdownMenuContent, GlassDropdownMenuItem, GlassDropdownMenuSeparator, GlassDropdownMenuTrigger } from '@/components/liquid-glass/glass-dropdown-menu'
 import { toast } from '@/components/liquid-glass/glass-toast'
 import type { TelaProps } from '../App'
+import { Janela } from '../Janela'
 import { Movimentos } from '../Operacoes'
 import { api, dataCurta, tipoDe, type Categoria, type Movimentacao } from '../lib/api'
 import { daApi, nivelDoCofre, porcento, reais } from '../lib/dinheiro'
@@ -36,6 +37,25 @@ function Vaso({ nivel, cor }: { nivel: number; cor: string }) {
   )
 }
 
+/** Tudo o que se faz com uma categoria. É uma lista, e não um componente, porque o menu de vidro numera os filhos diretos para eles entrarem em sequência. */
+function acoesDe(c: Categoria, temOutras: boolean, escolher: (acao: Acao) => void) {
+  const saldo = daApi(c.saldoCofre)
+  const concluida = Boolean(c.metaConcluidaEm)
+  const item = (acao: Acao, nome: string, icone: typeof Delete02Icon, disabled = false) => (
+    <GlassDropdownMenuItem key={acao} disabled={disabled} onSelect={() => escolher(acao)}><HugeiconsIcon icon={icone} className="size-4.5" />{nome}</GlassDropdownMenuItem>
+  )
+  return [
+    item('editar', 'Editar categoria', PencilEdit02Icon, concluida),
+    <GlassDropdownMenuSeparator key="dinheiro" />,
+    item('retirar', 'Registrar gasto', ShoppingBag01Icon, !saldo),
+    item('guardar', 'Guardar', PiggyBankIcon, concluida),
+    item('transferir', 'Transferir', ArrowDataTransferHorizontalIcon, !saldo || !temOutras),
+    item('zerar', 'Zerar cofre', WaterfallDown01Icon, !saldo),
+    <GlassDropdownMenuSeparator key="fim" />,
+    item('excluir', 'Excluir categoria', Delete02Icon),
+  ]
+}
+
 function situacao(c: Categoria) {
   if (c.metaConcluidaEm) return `Meta concluída em ${dataCurta(c.metaConcluidaEm)}`
   if (c.metaAtingidaEm) return 'Meta alcançada'
@@ -57,6 +77,9 @@ export function Cofres({ dados, recarregar }: TelaProps) {
   const { categorias } = dados
   const [selecionada, setSelecionada] = useState<number | null>(null)
   const [acao, setAcao] = useState<Acao | null>(null)
+  const [menu, setMenu] = useState<number | null>(null)
+  // O botão de vidro só existe no bloco selecionado e no que está sob o mouse ou em foco: um por categoria deixava a troca de aba pesada.
+  const [perto, setPerto] = useState<number | null>(null)
   const [movimentos, setMovimentos] = useState<Movimentacao[]>([])
   const [erro, setErro] = useState('')
   const c = categorias.find((x) => x.id === selecionada) ?? categorias[0]
@@ -84,9 +107,9 @@ export function Cofres({ dados, recarregar }: TelaProps) {
     toast.success(mensagem, { description })
     await Promise.all([recarregar(), carregar()])
   }
-  const selecionar = (id: number) => {
+  const abrirMenu = (id: number) => {
     setSelecionada(id)
-    if (innerWidth < 1024) document.getElementById('detalhe')?.scrollIntoView({ behavior: 'smooth' })
+    setMenu(id)
   }
 
   return (
@@ -96,7 +119,7 @@ export function Cofres({ dados, recarregar }: TelaProps) {
         <GlassButton size="lg" className="mb-4" iconPosition="start" icon={<HugeiconsIcon icon={PlusSignIcon} />} onClick={() => setAcao('nova')}>Nova categoria</GlassButton>
       </div>
       {!c ? (
-        <section className="painel">
+        <section className="painel"><Janela volta />
           <Vazio titulo="Cada categoria ganha um cofre.">
             <p className="text-apoio">Crie categorias para suas despesas, objetivos e reservas. O dinheiro que você destinar fica no cofre até ser gasto.</p>
             <GlassButton material="tinted" className={PRINCIPAL} onClick={() => setAcao('nova')}>Criar a primeira categoria</GlassButton>
@@ -111,22 +134,34 @@ export function Cofres({ dados, recarregar }: TelaProps) {
               const maior = daApi(x.maiorSaldoCofre)
               const nivel = nivelDoCofre(valor, meta, maior)
               return (
-                <li key={x.id}>
+                <li key={x.id} className="relative rounded-[24px]" onPointerEnter={() => setPerto(x.id)} onFocus={() => setPerto(x.id)}>
+                  <Janela volta />
                   <button
-                    type="button" aria-pressed={x.id === c.id} onClick={() => selecionar(x.id)}
+                    type="button" aria-pressed={x.id === c.id} aria-haspopup="menu" onClick={() => abrirMenu(x.id)}
                     className="w-full rounded-[24px] p-2 pb-3 text-left aria-pressed:bg-campo aria-pressed:shadow-[inset_0_0_0_2px_var(--destaque)]"
                   >
                     <Vaso nivel={nivel} cor={tipoDe(x.tipo)!.cor} />
-                    <span className="mt-2 block truncate px-1 font-semibold">{x.nome}</span>
+                    <span className="mt-2 block truncate pr-10 pl-1 font-semibold">{x.nome}</span>
                     <span className="block px-1">{reais(valor)}</span>
                     <span className="block px-1 text-[13px] text-apoio">{meta !== null ? situacao(x) : !valor ? 'Vazio' : valor < maior ? `${porcento(valor, maior)} de ${reais(maior)}` : 'Cheio'}</span>
                   </button>
+                  {x.id === c.id || x.id === perto ? (
+                    <GlassDropdownMenu over="center" open={menu === x.id} onOpenChange={(aberto) => (aberto ? abrirMenu(x.id) : setMenu(null))}>
+                      <GlassDropdownMenuTrigger aria-label={`Ações de ${x.nome}`} className="absolute! top-[158px] right-2 h-8! w-8 px-0!"><HugeiconsIcon icon={MoreHorizontalIcon} /></GlassDropdownMenuTrigger>
+                      <GlassDropdownMenuContent>
+                        <GlassDropdownMenuItem className="lg:hidden" onSelect={() => setTimeout(() => document.getElementById('detalhe')?.scrollIntoView({ behavior: 'smooth' }), 300)}><HugeiconsIcon icon={Clock01Icon} className="size-4.5" />Ver movimentações</GlassDropdownMenuItem>
+                        {acoesDe(x, categorias.some((o) => o.id !== x.id && !o.metaConcluidaEm), setAcao)}
+                      </GlassDropdownMenuContent>
+                    </GlassDropdownMenu>
+                  ) : (
+                    <span aria-hidden className="pointer-events-none absolute top-[158px] right-2 grid size-8 place-items-center [&_svg]:size-4"><HugeiconsIcon icon={MoreHorizontalIcon} /></span>
+                  )}
                 </li>
               )
             })}
           </ul>
 
-          <section id="detalhe" className="painel scroll-mt-4" aria-label={`Cofre ${c.nome}`}>
+          <section id="detalhe" className="painel scroll-mt-4" aria-label={`Cofre ${c.nome}`}><Janela volta />
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0">
                 <h2 className="titulo flex items-center gap-2"><Marca tipo={c.tipo} /><span className="truncate">{c.nome}</span></h2>
@@ -139,10 +174,7 @@ export function Cofres({ dados, recarregar }: TelaProps) {
                   </GlassDropdownMenuTrigger>
                 </GlassButtonGroup>
                 <GlassDropdownMenuContent align="end">
-                  <GlassDropdownMenuItem disabled={concluida} onSelect={() => setAcao('editar')}><HugeiconsIcon icon={PencilEdit02Icon} className="size-4.5" />Editar categoria</GlassDropdownMenuItem>
-                  <GlassDropdownMenuItem disabled={!saldo} onSelect={() => setAcao('zerar')}><HugeiconsIcon icon={WaterfallDown01Icon} className="size-4.5" />Zerar cofre</GlassDropdownMenuItem>
-                  <GlassDropdownMenuSeparator />
-                  <GlassDropdownMenuItem onSelect={() => setAcao('excluir')}><HugeiconsIcon icon={Delete02Icon} className="size-4.5" />Excluir categoria</GlassDropdownMenuItem>
+                  {acoesDe(c, outras.length > 0, setAcao)}
                 </GlassDropdownMenuContent>
               </GlassDropdownMenu>
             </div>

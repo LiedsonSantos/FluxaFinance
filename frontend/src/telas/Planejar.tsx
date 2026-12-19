@@ -5,6 +5,7 @@ import { GlassAccordion, GlassAccordionContent, GlassAccordionItem, GlassAccordi
 import { GlassSelect } from '@/components/liquid-glass/glass-select'
 import type { TelaProps } from '../App'
 import { GraficoProjecao } from '../graficos'
+import { Janela } from '../Janela'
 import { api, nomeMes, type Projecao } from '../lib/api'
 import { daApi, paraApi, reais, type Centavos } from '../lib/dinheiro'
 import { CampoDinheiro, ESCURO, Numero, ROTULOS, TituloTela, Vazio } from '../ui'
@@ -47,7 +48,7 @@ export function Planejar({ dados }: TelaProps) {
   return (
     <>
       <TituloTela>Planejar</TituloTela>
-      <section className="painel">
+      <section className="painel"><Janela volta />
         <h2 className="titulo">E se eu guardar outro valor por mês?</h2>
         {!id ? (
           <Vazio titulo="Crie uma categoria para simular o futuro dela." />
@@ -61,7 +62,7 @@ export function Planejar({ dados }: TelaProps) {
               <GlassTabs aria-label="Período da estimativa" size="lg" className={`w-fit ${ROTULOS}`} value={periodo} onValueChange={setPeriodo} options={PERIODOS} />
             </div>
             <div className="mt-5 grid grid-cols-1 items-end gap-5 sm:grid-cols-[minmax(0,28rem)_200px]">
-              <RangeSlider label="Contribuição por mês, em reais" min={0} max={teto} step={10} value={Math.min(teto, Math.round((valor ?? 0) / 100))} onChange={(v) => setSimulado(v * 100)} color={ESCURO ? '#8e8e93' : '#000000'} showValue={false} theme={ESCURO ? 'dark' : 'light'} />
+              <div data-fixo=""><RangeSlider label="Contribuição por mês, em reais" min={0} max={teto} step={10} value={Math.min(teto, Math.round((valor ?? 0) / 100))} onChange={(v) => setSimulado(v * 100)} color={ESCURO ? '#8e8e93' : '#000000'} showValue={false} theme={ESCURO ? 'dark' : 'light'} /></div>
               <CampoDinheiro rotulo="Valor exato" valor={valor} aoMudar={setSimulado} />
             </div>
             {erro && <p role="alert" className="mt-4 font-medium text-erro">{erro}</p>}
@@ -76,7 +77,7 @@ export function Planejar({ dados }: TelaProps) {
                   {projecao.valorMeta !== null && <Numero rotulo="Meta com a simulação" valor={quando(projecao.metaAtingidaSimulada)} />}
                   {projecao.valorMeta !== null && <Numero rotulo="Meta no ritmo atual" valor={quando(projecao.metaAtingidaAtual)} nota={`${reais(atual)} por mês`} />}
                 </dl>
-                <GraficoProjecao projecao={projecao} />
+                <div data-fixo=""><GraficoProjecao projecao={projecao} /></div>
                 <p className="mt-3 text-sm text-apoio">{projecao.premissas.join(' ')}</p>
                 <details className="mt-3 text-[15px]">
                   <summary className="cursor-pointer font-medium">Ver em tabela</summary>
@@ -94,7 +95,7 @@ export function Planejar({ dados }: TelaProps) {
           </>
         )}
       </section>
-      <section className="painel">
+      <section className="painel"><Janela volta />
         <h2 className="titulo mb-3">Sugestões para este mês</h2>
         {dados.recomendacoes.length === 0 ? (
           <Vazio titulo="Nada a sugerir agora."><p className="text-apoio">As sugestões aparecem conforme você registra distribuições, gastos e metas.</p></Vazio>

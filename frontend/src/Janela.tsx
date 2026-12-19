@@ -50,14 +50,14 @@ export function Janela({ volta = false, impulso }: { volta?: boolean; impulso?: 
     let ultimo = ''
     /** Pressionada, mas ainda sem andar o bastante para ser um arrasto. */
     let talvez: PointerEvent | null = null
-    /** Peça larga inclina menos: a ponta dela anda mais a cada grau. */
+    /** Peça grande inclina menos: a ponta dela anda mais a cada grau. */
     let leve = 1
 
     /** O passo roda dentro do quadro do motor do vidro, antes de ele desenhar: fora dali, o vidro mostraria sempre o quadro anterior. */
     const acordar = () => {
       if (andando) return
       andando = true
-      leve = Math.min(1, 460 / janela.offsetWidth)
+      leve = Math.min(1, 460 / (volta ? Math.max(janela.offsetWidth, janela.offsetHeight) : janela.offsetWidth))
       janela.style.willChange = 'translate, transform'
       if (motor) { parar = motor.drive(passo); return }
       let antes = performance.now()
@@ -143,13 +143,16 @@ export function Janela({ volta = false, impulso }: { volta?: boolean; impulso?: 
 
     empurrar.current = (lado) => { ry.vel += lado * 75 * leve; acordar() }
 
+    /** Enquanto se digita nela ou um menu dela está aberto, a peça não balança com o mouse. */
+    const ocupada = () => (document.activeElement?.matches('input, textarea') && janela.contains(document.activeElement)) || janela.querySelector('[aria-expanded=true][aria-haspopup]') !== null
+
     const mover = (e: PointerEvent) => {
       if (talvez?.pointerId === e.pointerId && Math.hypot(e.clientX - talvez.clientX, e.clientY - talvez.clientY) > 6) segurar(talvez)
       if (mao?.id === e.pointerId) {
         casa.x = volta ? estica(e.clientX - mao.dx) : elastico(e.clientX - mao.dx, borda.x)
         casa.y = volta ? estica(e.clientY - mao.dy) : elastico(e.clientY - mao.dy, borda.y)
         acordar()
-      } else if (!mao && !calma && e.pointerType === 'mouse' && !e.buttons && janela.contains(e.target as Node) && !(e.target as Element).closest('form')) {
+      } else if (!mao && !calma && e.pointerType === 'mouse' && !e.buttons && janela.contains(e.target as Node) && !(e.target as Element).closest('form') && !ocupada()) {
         // O mouse esbarra no vidro: o empurrão é proporcional à velocidade da mão.
         ry.vel = entre(ry.vel + entre(e.movementX, -40, 40) * 0.2 * leve, -16, 16)
         rx.vel = entre(rx.vel - entre(e.movementY, -40, 40) * 0.2 * leve, -16, 16)

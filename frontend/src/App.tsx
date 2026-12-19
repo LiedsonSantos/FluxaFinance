@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react'
 import { flushSync } from 'react-dom'
 import { HugeiconsIcon } from '@hugeicons/react'
 import { Logout01Icon } from '@hugeicons/core-free-icons'
@@ -43,6 +43,12 @@ function trocar(mudar: () => void, sentido = 0) {
 
 const posicao = (tela: Tela) => TELAS.findIndex((t) => t.value === tela)
 
+/** O fundo, visto de um ponto diferente em cada aba (styles.css). O vidro guarda uma imagem do que está atrás: quando o fundo para, ele olha de novo. */
+function Paisagem({ aba = 0 }: { aba?: number }) {
+  const reler = () => document.querySelectorAll('[data-glass-host]').forEach((e) => e.dispatchEvent(new Event('glass-measure')))
+  return <div aria-hidden className="paisagem" style={{ '--aba': aba } as CSSProperties} onTransitionEnd={reler} />
+}
+
 export function App() {
   const [logado, setLogado] = useState(temSessao)
   useEffect(() => {
@@ -52,7 +58,7 @@ export function App() {
   }, [])
   return (
     <>
-      {logado ? <Painel /> : <Entrada />}
+      {logado ? <Painel /> : <><Paisagem /><Entrada /></>}
       <GlassToaster title="Notificações" labels={{ less: 'Mostrar menos', clear: 'Limpar' }} />
     </>
   )
@@ -100,7 +106,8 @@ function Painel() {
   const props = dados && { dados, recarregar, ir }
   return (
     <div>
-      <header className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 pt-5 sm:px-6">
+      <Paisagem aba={posicao(tela) - (TELAS.length - 1) / 2} />
+      <header id="topo" className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 pt-5 sm:px-6">
         <span className="grande text-2xl">FluxaFinance</span>
         <GlassButton size="lg" aria-label="Sair" className="w-12 !px-0" icon={<HugeiconsIcon icon={Logout01Icon} />} onClick={sair} />
       </header>

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import type { TelaProps } from '../App'
 import { GraficoMeses } from '../graficos'
+import { Janela } from '../Janela'
 import { api, dataCurta, mesCurto, nomeMes, type Distribuicao, type Movimentacao, type Tipo } from '../lib/api'
 import { daApi, reais } from '../lib/dinheiro'
 import { Movimentos, Operacoes } from '../Operacoes'
@@ -28,7 +29,7 @@ export function Historico({ dados }: TelaProps) {
   return (
     <>
       <TituloTela>Histórico</TituloTela>
-      <section className="painel">
+      <section className="painel"><Janela volta />
         <h2 className="titulo mb-4">Desde o começo</h2>
         <dl className="grid grid-cols-2 gap-5 lg:grid-cols-4">
           <Numero rotulo="Distribuído" valor={reais(daApi(acumulado.totalDistribuido))} />
@@ -37,14 +38,14 @@ export function Historico({ dados }: TelaProps) {
           <Numero rotulo="Saldo nos cofres" valor={reais(daApi(acumulado.saldoCofres))} nota="Transferências não somam" />
         </dl>
       </section>
-      <section className="painel">
+      <section className="painel"><Janela volta />
         <h2 className="titulo mb-4">Destinado nos últimos 12 meses</h2>
         {linhas.size === 0 ? (
           <Vazio titulo="O histórico começa na sua primeira distribuição." />
         ) : (
           <>
-            <GraficoMeses meses={meses} />
-            <div className="mt-6 overflow-x-auto" tabIndex={0} role="region" aria-label="Comparação por categoria e mês">
+            <div data-fixo=""><GraficoMeses meses={meses} /></div>
+            <div data-fixo="" className="mt-6 overflow-x-auto" tabIndex={0} role="region" aria-label="Comparação por categoria e mês">
               <table className="tabela">
                 <thead>
                   <tr><th>Categoria</th>{meses.map((m) => <th key={m.mes} className="valor">{mesCurto(m.mes)}/{m.mes.slice(2, 4)}</th>)}</tr>
@@ -66,13 +67,13 @@ export function Historico({ dados }: TelaProps) {
           </>
         )}
       </section>
-      <section className="painel">
+      <section className="painel"><Janela volta />
         <h2 className="titulo mb-3">Distribuições do mês</h2>
         <div className="max-w-xs"><Escolha rotulo="Mês" valor={mes} aoMudar={setMes} opcoes={[...meses].reverse().map((m) => ({ valor: m.mes, nome: nomeMes(m.mes) }))} /></div>
         {erro ? <p role="alert" className="mt-3 text-erro">{erro}</p> : operacoes && <div className="mt-2"><Operacoes operacoes={operacoes} /></div>}
       </section>
       {excluidas.length > 0 && (
-        <section className="painel">
+        <section className="painel"><Janela volta />
           <h2 className="titulo mb-2">Categorias encerradas</h2>
           <ul className="divide-y divide-linha">
             {excluidas.map((e) => (
