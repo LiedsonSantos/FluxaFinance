@@ -34,6 +34,7 @@ build/
 
 ### Fluxa ###
 /dados/
+/relatorios/
 .env.local
 frontend/node_modules/
 src/main/resources/static/

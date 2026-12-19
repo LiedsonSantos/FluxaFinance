@@ -3,11 +3,11 @@ import { HugeiconsIcon } from '@hugeicons/react'
 import { ArrowDataTransferHorizontalIcon, Clock01Icon, Delete02Icon, MoreHorizontalIcon, PencilEdit02Icon, PiggyBankIcon, PlusSignIcon, ShoppingBag01Icon, WaterfallDown01Icon } from '@hugeicons/core-free-icons'
 import { GlassButton, GlassButtonGroup, GlassButtonGroupItem, GlassCard } from '@/components/liquid-glass'
 import { GlassDropdownMenu, GlassDropdownMenuContent, GlassDropdownMenuItem, GlassDropdownMenuSeparator, GlassDropdownMenuTrigger } from '@/components/liquid-glass/glass-dropdown-menu'
-import { toast } from '@/components/liquid-glass/glass-toast'
 import type { TelaProps } from '../App'
 import { Janela } from '../Janela'
 import { Movimentos } from '../Operacoes'
 import { api, dataCurta, tipoDe, type Categoria, type Movimentacao } from '../lib/api'
+import { avisar } from '../lib/avisos'
 import { daApi, forcaDoValor, nivelDoCofre, porcento, reais } from '../lib/dinheiro'
 import { Dialogo, Marca, NEUTRO, PRINCIPAL, SECUNDARIO, TituloTela, Vazio, Vidro, VIDRO } from '../ui'
 import { ExcluirCategoria, FormularioCategoria, FormularioMovimento } from './FormulariosCofre'
@@ -104,7 +104,7 @@ export function Cofres({ dados, recarregar }: TelaProps) {
 
   const fechar = () => setAcao(null)
   const concluir = async (mensagem: string, description?: string) => {
-    toast.success(mensagem, { description })
+    avisar(mensagem, { description })
     await Promise.all([recarregar(), carregar()])
   }
   const abrirMenu = (id: number) => {
@@ -221,7 +221,7 @@ export function Cofres({ dados, recarregar }: TelaProps) {
           outras={outras}
           aoFechar={fechar}
           aoExcluir={async () => {
-            toast.success('Categoria excluída', { description: 'As movimentações continuam no histórico.' })
+            avisar('Categoria excluída', { description: 'As movimentações continuam no histórico.' })
             setSelecionada(null)
             await recarregar()
           }}

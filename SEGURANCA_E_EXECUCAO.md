@@ -20,6 +20,16 @@ O endereço padrão do banco usa `WRITE_DELAY=0` e `REUSE_SPACE=FALSE`. Não rem
 
 Para usar PostgreSQL, acrescente ao `.env.local`: `FLUXA_DB_URL=jdbc:postgresql://localhost:5432/fluxa`, `FLUXA_DB_USER` e `FLUXA_DB_PASSWORD`.
 
+## Relatórios em PDF
+
+Quando um trimestre termina (jan–mar, abr–jun, jul–set, out–dez), o FluxaFinance salva na pasta `relatorios` um PDF com as entradas e as baixas dos três meses. A verificação roda ao abrir o programa e uma vez por dia, e nunca substitui um arquivo existente. Só o último trimestre encerrado é gerado.
+
+Para receber uma cópia no Google Drive, instale o Google Drive para computador, crie nele uma pasta e acrescente ao `.env.local`, com barras normais e sem acentos: `FLUXA_RELATORIOS_DRIVE=G:/Meu Drive/FluxaFinance`. O FluxaFinance não recebe a senha do Google.
+
+O PDF é gerado pelo Microsoft Edge, não tem senha e serve para consulta: ele não restaura o sistema. Para isso, copie a pasta `dados`.
+
+Em **Configurações**, no topo da tela, ficam o PDF geral, as últimas notificações e os últimos acessos. O banco guarda só os 30 mais recentes de cada. Do acesso fica a data, o tipo de aparelho e o navegador; tentativas recusadas não são registradas.
+
 ## Chaves
 
 Não coloque estes valores no `application.properties`, no Git ou em prints. O `.gitignore` já exclui `.env.local` e `dados/`.

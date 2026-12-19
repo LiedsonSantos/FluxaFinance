@@ -6,7 +6,7 @@ function useLargura() {
   const ref = useRef<HTMLDivElement>(null)
   const [largura, setLargura] = useState(600)
   useLayoutEffect(() => {
-    const o = new ResizeObserver(([e]) => setLargura(e.contentRect.width))
+    const o = new ResizeObserver(([e]) => setLargura((antes) => e.contentRect.width || antes))
     o.observe(ref.current!)
     return () => o.disconnect()
   }, [])
@@ -61,18 +61,18 @@ function Sombra({ x, w, pe, topo, saldo, de }: { x: number; w: number; pe: numbe
   if (!saldo) return null
   const f = forcaDoValor(saldo, de) / 100
   const ponta = pe + (topo - pe) * f
+  const cor = saldo > 0 ? 'var(--ganho)' : 'var(--perda)'
+  // Mais larga que o mês: as luzes vizinhas se misturam, como num vidro só.
+  const sobra = w * 0.2
   return (
     <g className="sombra" style={{ transformOrigin: `0 ${pe}px` }}>
-      <radialGradient id={id} cx="0" cy="0" r="1" gradientTransform={`translate(0.5 ${topo < pe ? 1 : 0}) scale(0.55 1)`}>
-        <stop stopColor={saldo > 0 ? 'var(--ganho)' : 'var(--perda)'} stopOpacity={0.8 * f} /><stop offset="1" stopColor={saldo > 0 ? 'var(--ganho)' : 'var(--perda)'} stopOpacity="0" />
+      <radialGradient id={id} cx="0" cy="0" r="1" gradientTransform={`translate(0.5 ${topo < pe ? 1 : 0}) scale(0.5 1)`}>
+        {[[0, 0.9], [0.25, 0.68], [0.5, 0.38], [0.75, 0.13], [1, 0]].map(([onde, quanto]) => <stop key={onde} offset={onde} stopColor={cor} stopOpacity={quanto * f} />)}
       </radialGradient>
-      <rect x={x} y={Math.min(pe, ponta)} width={w} height={Math.abs(pe - ponta)} fill={`url(#${id})`} />
+      <rect x={x - sobra} y={Math.min(pe, ponta)} width={w + sobra * 2} height={Math.abs(pe - ponta)} fill={`url(#${id})`} />
     </g>
   )
 }
-const LegendaSombra = () => (
-  <li className="flex items-center gap-1.5"><span className="size-3 rounded-sm bg-linear-to-r from-(--ganho) to-(--perda) opacity-50" />Luz: sobrou ou faltou no mês</li>
-)
 
 export function GraficoMeses({ meses, dias }: { meses: Mes[]; dias: Dia[] }) {
   const saldos = meses.map((m) => fluxoDoMes(dias, m.mes)).map((v) => v.entradas - v.saidas)
@@ -94,7 +94,6 @@ export function GraficoMeses({ meses, dias }: { meses: Mes[]; dias: Dia[] }) {
             {t.plural}
           </li>
         ))}
-        <LegendaSombra />
       </ul>
       <div ref={ref} className="relative" onPointerLeave={() => setAtivo(null)}>
         <svg width={largura} height={ALTURA} role="group" aria-label="Valor destinado por mês e tipo, em reais">
@@ -165,7 +164,6 @@ export function GraficoFluxo({ dias, meses, mes, aoEscolher }: { dias: Dia[]; me
       <ul className="mb-3 flex flex-wrap gap-x-4 gap-y-1 text-[13px] text-apoio">
         <li className="flex items-center gap-1.5"><span className="size-3 rounded-sm bg-(--ganho)" />Entradas, para cima</li>
         <li className="flex items-center gap-1.5"><span className="size-3 rounded-sm bg-(--perda)" />Saídas, para baixo</li>
-        <LegendaSombra />
       </ul>
       <div ref={ref} className="relative" onPointerLeave={() => setAtivo(null)}>
         <svg width={largura} height={altura} role="group" aria-label="Entradas e saídas por mês, em reais">

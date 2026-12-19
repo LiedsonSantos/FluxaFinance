@@ -46,7 +46,8 @@ class ApiSegurancaTests {
 
     @Test @Order(1)
     void semTokenNadaAbre() throws Exception {
-        for (String rota : new String[]{"/api/categorias", "/api/cofres", "/api/distribuicoes", "/api/meses", "/api/planejamento/recomendacoes"})
+        for (String rota : new String[]{"/api/categorias", "/api/cofres", "/api/distribuicoes", "/api/meses", "/api/planejamento/recomendacoes",
+                "/api/atividade/acessos", "/api/atividade/avisos", "/api/relatorios/geral"})
             assertThat(chamar("GET", rota, null).statusCode()).as(rota).isEqualTo(401);
         assertThat(chamar("GET", "/api/categorias", null, "Authorization", "Bearer falso").statusCode()).isEqualTo(401);
         assertThat(chamar("GET", "/api/auth/status", null).body()).contains("\"contaCriada\":false", "\"teste\":true");
@@ -70,6 +71,12 @@ class ApiSegurancaTests {
         var ok = chamar("POST", "/api/auth/login", "{\"email\":\"teste@exemplo.com\",\"senha\":\"uma-senha-longa\"}");
         assertThat(ok.statusCode()).isEqualTo(200);
         token = campo(ok.body(), "accessToken");
+        // Só a entrada que deu certo fica registrada, e sem dados da conta.
+        assertThat(logado("GET", "/api/atividade/acessos", null).body()).containsOnlyOnce("aparelho").doesNotContain("teste@");
+        assertThat(logado("GET", "/api/relatorios/geral", null).statusCode()).isEqualTo(422);
+        assertThat(logado("POST", "/api/atividade/avisos", "{\"titulo\":\"Cofre zerado\"}").statusCode()).isEqualTo(204);
+        assertThat(logado("POST", "/api/atividade/avisos", "{\"titulo\":\"\"}").statusCode()).isEqualTo(400);
+        assertThat(logado("GET", "/api/atividade/avisos", null).body()).contains("Cofre zerado");
     }
 
     @Test @Order(4)
@@ -98,6 +105,9 @@ class ApiSegurancaTests {
             assertThat(resposta.statusCode()).as(r + " " + resposta.body()).isEqualTo(200);
         }
         assertThat(logado("POST", "/api/planejamento/proposta", "{\"valorDisponivel\":1000}").body()).contains("justificativa");
+        var pdf = logado("GET", "/api/relatorios/geral", null);
+        assertThat(pdf.statusCode()).isEqualTo(200);
+        assertThat(pdf.body()).startsWith("%PDF-");
         assertThat(logado("DELETE", "/api/categorias/" + idA, null).statusCode()).isEqualTo(422);
         assertThat(logado("DELETE", "/api/categorias/" + idA, "{\"categoriaDestinoId\":" + idB + "}").statusCode()).isEqualTo(204);
         assertThat(logado("GET", "/api/historico/categorias", null).body()).contains("Mercado");

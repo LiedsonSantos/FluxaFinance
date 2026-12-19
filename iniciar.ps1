@@ -62,7 +62,7 @@ if ($Celular) { $env:FLUXA_ENDERECO = '0.0.0.0' }
 
 # Compila quando ainda não há programa pronto ou quando o código mudou depois da última compilação.
 $marca = 'target\.compilado'
-$fontes = @(Get-ChildItem src\main\java, frontend\src, frontend\public -Recurse -File) +
+$fontes = @(Get-ChildItem src\main\java, src\main\resources\relatorio, frontend\src, frontend\public -Recurse -File) +
     @(Get-Item pom.xml, src\main\resources\application.properties, frontend\index.html, frontend\package.json, frontend\vite.config.ts)
 $programa = Get-ChildItem target\*.jar -ErrorAction SilentlyContinue | Select-Object -First 1
 if (-not $programa -or -not (Test-Path $marca) -or ($fontes | Where-Object LastWriteTime -gt (Get-Item $marca).LastWriteTime)) {

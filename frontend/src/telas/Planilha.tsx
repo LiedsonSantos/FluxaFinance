@@ -7,6 +7,7 @@ import type { TelaProps } from '../App'
 import { Janela } from '../Janela'
 import { Operacoes } from '../Operacoes'
 import { api, faltaDosFixos, nomeMes, type Distribuicao, type Proposta } from '../lib/api'
+import { avisar } from '../lib/avisos'
 import { daApi, paraApi, porcento, reais, type Centavos } from '../lib/dinheiro'
 import { CampoDinheiro, EntradaDinheiro, Marca, NEUTRO, PRINCIPAL, SECUNDARIO, TituloTela, Vazio } from '../ui'
 
@@ -77,7 +78,7 @@ export function Planilha({ dados, recarregar, ir }: TelaProps) {
   const desfazer = async (id: number) => {
     try {
       await api(`/distribuicoes/${id}/cancelar`, 'POST')
-      toast.success('Distribuição desfeita', { description: 'O valor saiu dos cofres.' })
+      avisar('Distribuição desfeita', { description: 'O valor saiu dos cofres.' })
       await atualizarTudo()
     } catch (e) {
       toast.error('Não foi possível desfazer', { description: (e as Error).message })
@@ -105,8 +106,8 @@ export function Planilha({ dados, recarregar, ir }: TelaProps) {
     // Primeiro a lista em dia, depois o aviso: ninguém clica em "Desfazer" numa linha que ainda vai mudar de lugar.
     await atualizarTudo()
     limpar()
-    if (nova) toast.success('Distribuição confirmada', { description, action: { label: 'Desfazer', onAction: () => desfazer(nova.id) } })
-    else toast.success('Distribuição atualizada', { description })
+    if (nova) avisar('Distribuição confirmada', { description, action: { label: 'Desfazer', onAction: () => desfazer(nova.id) } })
+    else avisar('Distribuição atualizada', { description })
   }
 
   return (

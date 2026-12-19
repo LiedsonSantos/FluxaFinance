@@ -1,13 +1,10 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { flushSync } from 'react-dom'
 import { GlassButton, GlassCard } from '@/components/liquid-glass'
-import { sweepFrom, sweepPage } from '@/components/liquid-glass/glass-sweep'
 import { abrirSessao, api, autenticar, consultarEstado } from './lib/api'
+import { explodir } from './lib/onda'
 import { Janela } from './Janela'
 import { Campo, CampoSenha, PRINCIPAL, VIDRO } from './ui'
-
-/** A onda que atravessa a tela ao entrar, em preto e branco. */
-const ONDA = ['#000000', '#48484a', '#aeaeb2', '#ffffff']
 
 /** No ambiente de teste (iniciar-teste.cmd) o banco some ao fechar: a conta e as categorias são sempre estas. */
 const TESTE = { nome: 'Teste', email: 'teste@exemplo.invalid', senha: 'ambiente-de-teste', chave: 'teste' }
@@ -43,9 +40,8 @@ export function Entrada() {
       const token = await autenticar(f.email, f.senha)
       if (teste && !contaCriada) for (const c of EXEMPLOS) await api('/categorias', 'POST', c, { Authorization: `Bearer ${token}` })
       const abrir = () => flushSync(() => abrirSessao(token))
-      // Sem WebGL ou com movimento reduzido a onda não toca, e a tela apenas troca.
-      const tocou = cartao.current && sweepPage({ ...sweepFrom(cartao.current, 'center'), colors: ONDA, work: Promise.resolve(), change: abrir })
-      if (!tocou) abrir()
+      if (cartao.current) explodir(cartao.current, abrir)
+      else abrir()
     } catch (x) {
       setErro((x as Error).message)
       setEnviando(false)

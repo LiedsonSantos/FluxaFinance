@@ -169,3 +169,12 @@ nav[aria-label='Principal'] { view-transition-name: abas; }
   .liquido { transition: none !important; }
 }
 .liquido { transition: height 1.1s cubic-bezier(0.3, 1.25, 0.5, 1); }
+
+/* Aba lateral (Configuracoes.tsx): o diálogo da biblioteca, preso à direita e da altura da tela. */
+.lateral { inset: 1rem 1rem 1rem auto !important; margin: 0 !important; width: min(24rem, calc(100% - 2rem)) !important; height: auto !important; max-height: none !important; gap: 1.5rem !important; padding-bottom: 22px !important; transform-origin: right center; }
+/* Quem traz a aba é a onda (lib/onda.ts): ela já precisa estar pronta atrás da onda, e não surgir só depois. */
+.lateral[data-starting-style] { opacity: 1 !important; scale: 1 !important; }
+/* Os campos de texto do diálogo também são lisos, como as listas acima. O canvas escondido ainda passa da borda, e criava barras de rolagem: por isso o corte. */
+[role='dialog'] [data-slot='input-group'] > canvas { opacity: 0; }
+[role='dialog'] [data-slot='input-group']::before { content: ''; position: absolute; inset: 0; z-index: -1; border-radius: inherit; background: var(--superficie); box-shadow: inset 0 0 0 1px var(--linha); }
+[role='dialog'] .em-sequencia > * { overflow: clip; overflow-clip-margin: 14px; }

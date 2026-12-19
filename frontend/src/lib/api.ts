@@ -59,7 +59,7 @@ export const sair = () => {
   window.dispatchEvent(new Event('fluxa-sessao'))
 }
 
-export async function api<T = void>(rota: string, metodo = 'GET', corpo?: unknown, cabecalhos?: Record<string, string>): Promise<T> {
+async function chamar(rota: string, metodo = 'GET', corpo?: unknown, cabecalhos?: Record<string, string>): Promise<Response> {
   const token = sessionStorage.getItem(CHAVE)
   let r: Response
   try {
@@ -75,7 +75,7 @@ export async function api<T = void>(rota: string, metodo = 'GET', corpo?: unknow
   } catch {
     throw new Error('O FluxaFinance não respondeu. Confira se o programa está aberto e tente de novo.')
   }
-  if (r.ok) return (r.status === 204 ? undefined : await r.json()) as T
+  if (r.ok) return r
   if (r.status === 401 && token) {
     sair()
     throw new Error('Sua sessão terminou. Entre novamente para continuar.')
@@ -83,6 +83,19 @@ export async function api<T = void>(rota: string, metodo = 'GET', corpo?: unknow
   const erro = (await r.json().catch(() => null)) as { message?: string; details?: string[] } | null
   const detalhes = erro?.details?.map((d) => d.replace(/^\S+: /, '')).join(' ')
   throw new Error(detalhes || erro?.message || 'Não foi possível concluir. Tente de novo.')
+}
+
+export async function api<T = void>(...pedido: Parameters<typeof chamar>): Promise<T> {
+  const r = await chamar(...pedido)
+  return (r.status === 204 ? undefined : await r.json()) as T
+}
+
+/** Salva nos downloads um arquivo que só abre com a sessão. */
+export async function baixar(rota: string, nome: string) {
+  const endereco = URL.createObjectURL(await (await chamar(rota)).blob())
+  const link = Object.assign(document.createElement('a'), { href: endereco, download: nome })
+  link.click()
+  setTimeout(() => URL.revokeObjectURL(endereco), 60_000)
 }
 
 export type Estado = { contaCriada: boolean; teste: boolean }

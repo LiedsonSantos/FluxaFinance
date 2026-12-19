@@ -209,9 +209,6 @@ export function CampoData({ rotulo, valor, aoMudar, disabled }: { rotulo: string
   )
 }
 
-/** O vidro do diálogo é todo fosco: sem isso, 11% da página passa nítida e os textos de trás se misturam aos da janela. */
-const FOSCO: GlassOptics = { frostMix: 1 }
-
 /**
  * Diálogo de vidro com formulário: só fecha quando o servidor confirma; o erro aparece ali mesmo.
  * Com `deslize`, a ação pede o gesto de deslizar até o fim, para não acontecer num toque sem querer.
@@ -241,12 +238,12 @@ export function Dialogo({ titulo, descricao, acao, deslize, pode = true, aoEnvia
   }
   return (
     <GlassDialog open onOpenChange={(aberto) => { if (!aberto && !enviando) aoFechar() }}>
-      <GlassDialogContent tint={0.74} blur={18} optics={FOSCO}>
+      <GlassDialogContent {...JANELA} dim={0.2}>
         <Janela />
         <GlassDialogTitle>{titulo}</GlassDialogTitle>
-        {descricao && <GlassDialogDescription>{descricao}</GlassDialogDescription>}
+        {descricao && <GlassDialogDescription className="opacity-100!">{descricao}</GlassDialogDescription>}
         <form onSubmit={enviar} className="flex min-h-0 flex-col gap-4">
-          {children && <div className="em-sequencia rapida -mx-2 flex min-h-0 flex-col gap-4 overflow-y-auto px-2 py-1">{children}</div>}
+          {children && <div className="em-sequencia rapida -mx-4 -mb-3 flex min-h-0 flex-col gap-4 overflow-y-auto px-4 pt-1 pb-4">{children}</div>}
           {erro && <p role="alert" className="px-1 text-sm font-medium text-erro">{erro}</p>}
           {deslize ? (
             <div data-fixo="" className="-mx-2 mt-1 flex flex-col gap-2.5">
@@ -337,6 +334,13 @@ export const VIDRO: GlassOptics = {
   borderWidth: 0.75,
   dark: { borderColor: '#ffffff', borderAlpha: 0.4 },
 }
+
+/**
+ * O vidro de tudo que abre sobre a página (diálogos, Configurações, notificações): o mesmo da janela de entrada.
+ * O desfoque é maior e todo fosco, porque atrás deles há texto, e não apenas a paisagem. No escuro a cobertura sobe um pouco: com menos, o texto
+ * claro some quando a janela cai sobre um cofre cheio, que é branco.
+ */
+export const JANELA: { tint: number; blur: number; optics: GlassOptics } = { tint: 0.42, blur: 14, optics: { ...VIDRO, frostMix: 1, dark: { ...VIDRO.dark, tint: 0.54 } } }
 
 /** O cinza padrão das abas fica abaixo de 4,5:1 sobre o vidro. */
 export const ROTULOS = '[&_[aria-checked=false]]:text-[#3a3a3c]! dark:[&_[aria-checked=false]]:text-[#d1d1d6]!'

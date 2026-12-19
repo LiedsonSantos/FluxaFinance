@@ -34,7 +34,7 @@ export function Resumo({ dados, ir }: TelaProps) {
 
   return (
     <>
-      <GlassCard tint={0.5} blur={5} optics={VIDRO} className="mt-4 rounded-[40px] p-7 sm:p-10"><Janela volta /><Luz valor={total} de={maior} />
+      <GlassCard tint={0.5} blur={5} optics={VIDRO} className="acompanha mt-4 rounded-[40px] p-7 sm:p-10"><Janela volta /><Luz valor={total} de={maior} />
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
             <h1 className="text-[15px] font-medium">Destinado em {nomeMes(mes.mes).toLowerCase()}</h1>
@@ -67,10 +67,10 @@ export function Resumo({ dados, ir }: TelaProps) {
       </GlassCard>
 
       <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <GlassCard tint={0.55} blur={5} optics={VIDRO} className="rounded-[28px] p-5 [&_dd]:text-tinta [&_dt]:text-tinta"><Janela volta /><Luz valor={daApi(mes.valorInformado)} de={maior} /><Numero rotulo="Valor informado" valor={reais(daApi(mes.valorInformado))} forca={forcaDoValor(daApi(mes.valorInformado), maior)} nota={mes.operacoes === 1 ? '1 distribuição' : `${mes.operacoes} distribuições`} /></GlassCard>
-        <GlassCard tint={0.55} blur={5} optics={VIDRO} className="rounded-[28px] p-5 [&_dd]:text-tinta [&_dt]:text-tinta"><Janela volta /><Numero rotulo="Sem destino" valor={reais(daApi(mes.naoAlocado))} /></GlassCard>
-        <GlassCard tint={0.55} blur={5} optics={VIDRO} className="rounded-[28px] p-5 [&_dd]:text-tinta [&_dt]:text-tinta"><Janela volta /><Luz valor={-daApi(mes.totalRetirado)} de={maior} /><Numero rotulo="Gasto ou retirado" valor={reais(daApi(mes.totalRetirado))} forca={forcaDoValor(daApi(mes.totalRetirado), maior)} /></GlassCard>
-        <GlassCard tint={0.55} blur={5} optics={VIDRO} className="rounded-[28px] p-5 [&_dd]:text-tinta [&_dt]:text-tinta"><Janela volta /><Numero rotulo="Saldo nos cofres hoje" valor={reais(daApi(acumulado.saldoCofres))} /></GlassCard>
+        <div className="painel"><Janela volta /><Luz valor={daApi(mes.valorInformado)} de={maior} /><Numero rotulo="Valor informado" valor={reais(daApi(mes.valorInformado))} forca={forcaDoValor(daApi(mes.valorInformado), maior)} nota={mes.operacoes === 1 ? '1 distribuição' : `${mes.operacoes} distribuições`} /></div>
+        <div className="painel"><Janela volta /><Numero rotulo="Sem destino" valor={reais(daApi(mes.naoAlocado))} /></div>
+        <div className="painel"><Janela volta /><Luz valor={-daApi(mes.totalRetirado)} de={maior} /><Numero rotulo="Gasto ou retirado" valor={reais(daApi(mes.totalRetirado))} forca={forcaDoValor(daApi(mes.totalRetirado), maior)} /></div>
+        <div className="painel"><Janela volta /><Numero rotulo="Saldo nos cofres hoje" valor={reais(daApi(acumulado.saldoCofres))} /></div>
       </dl>
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">

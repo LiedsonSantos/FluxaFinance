@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { GlassButton } from '@/components/liquid-glass'
-import { toast } from '@/components/liquid-glass/glass-toast'
 import { api, dataHora, type Distribuicao, type Movimentacao, type Versao } from './lib/api'
+import { avisar } from './lib/avisos'
 import { daApi, reais } from './lib/dinheiro'
 import { corDoFluxo, Dialogo, NEUTRO, SECUNDARIO, SobDemanda, Vazio } from './ui'
 
@@ -60,7 +60,7 @@ export function Operacoes({ operacoes, aoEditar, aoMudar }: Props) {
           aoFechar={() => setCancelando(null)}
           aoEnviar={() => api(`/distribuicoes/${cancelando.id}/cancelar`, 'POST')}
           aoConcluir={() => {
-            toast.success('Distribuição desfeita', { description: `${reais(daApi(cancelando.totalDistribuido))} saíram dos cofres.` })
+            avisar('Distribuição desfeita', { description: `${reais(daApi(cancelando.totalDistribuido))} saíram dos cofres.` })
             return aoMudar?.()
           }}
         />

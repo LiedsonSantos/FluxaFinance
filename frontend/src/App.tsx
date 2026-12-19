@@ -1,13 +1,15 @@
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react'
 import { flushSync } from 'react-dom'
 import { HugeiconsIcon } from '@hugeicons/react'
-import { Logout01Icon } from '@hugeicons/core-free-icons'
+import { Logout01Icon, Settings01Icon } from '@hugeicons/core-free-icons'
 import { GlassButton, GlassCard, GlassTabs } from '@/components/liquid-glass'
 import { GlassToaster } from '@/components/liquid-glass/glass-toast'
+import { Configuracoes } from './Configuracoes'
 import { Entrada } from './Entrada'
 import { Janela } from './Janela'
 import { api, consultarEstado, sair, temSessao, type Acumulado, type Categoria, type CategoriaExcluida, type Dia, type Mes, type Recomendacao } from './lib/api'
-import { PRINCIPAL, ROTULOS, VIDRO } from './ui'
+import { explodir } from './lib/onda'
+import { JANELA, PRINCIPAL, ROTULOS, VIDRO } from './ui'
 import { Cofres } from './telas/Cofres'
 import { Historico } from './telas/Historico'
 import { Planejar } from './telas/Planejar'
@@ -45,8 +47,17 @@ const posicao = (tela: Tela) => TELAS.findIndex((t) => t.value === tela)
 
 /** O fundo, visto de um ponto diferente em cada aba (styles.css). O vidro guarda uma imagem do que está atrás: quando o fundo para, ele olha de novo. */
 function Paisagem({ aba = 0 }: { aba?: number }) {
-  const reler = () => document.querySelectorAll('[data-glass-host]').forEach((e) => e.dispatchEvent(new Event('glass-measure')))
-  return <div aria-hidden className="paisagem" style={{ '--aba': aba } as CSSProperties} onTransitionEnd={reler} />
+  const reler = (quais = '[data-glass-host]') => document.querySelectorAll(quais).forEach((e) => e.dispatchEvent(new Event('glass-measure')))
+  const andando = useRef(0)
+  // O vidro guarda uma imagem do fundo. Enquanto a paisagem anda, o cartão grande a relê a cada quadro; os demais, menores ou mais opacos, só no fim.
+  const acompanhar = () => {
+    cancelAnimationFrame(andando.current)
+    const quadro = () => { reler('.acompanha'); andando.current = requestAnimationFrame(quadro) }
+    quadro()
+  }
+  const parar = () => { cancelAnimationFrame(andando.current); reler() }
+  useEffect(() => () => cancelAnimationFrame(andando.current), [])
+  return <div aria-hidden className="paisagem" style={{ '--aba': aba } as CSSProperties} onTransitionRun={acompanhar} onTransitionEnd={parar} onTransitionCancel={parar} />
 }
 
 export function App() {
@@ -59,7 +70,7 @@ export function App() {
   return (
     <>
       {logado ? <Painel /> : <><Paisagem /><Entrada /></>}
-      <GlassToaster title="Notificações" labels={{ less: 'Mostrar menos', clear: 'Limpar' }} />
+      <GlassToaster {...JANELA} title="Notificações" labels={{ less: 'Mostrar menos', clear: 'Limpar' }} />
     </>
   )
 }
@@ -69,6 +80,7 @@ function Painel() {
   const [dados, setDados] = useState<Dados | null>(null)
   const [erro, setErro] = useState('')
   const [teste, setTeste] = useState(false)
+  const [configurando, setConfigurando] = useState(false)
   useEffect(() => void consultarEstado().then((s) => setTeste(s.teste), () => {}), [])
   const ir = (t: Tela) => { location.hash = t }
   useEffect(() => {
@@ -114,7 +126,11 @@ function Painel() {
           <span className="grande block text-2xl">FluxaFinance</span>
           {teste && <span className="block text-[13px] font-medium">Teste: nada é salvo</span>}
         </div>
-        <GlassButton size="lg" aria-label="Sair" className="w-12 !px-0" icon={<HugeiconsIcon icon={Logout01Icon} />} onClick={sair} />
+        <div className="flex gap-2">
+          <GlassButton size="lg" aria-label="Configurações" aria-haspopup="dialog" className="w-12 !px-0" icon={<HugeiconsIcon icon={Settings01Icon} />}
+            onClick={(e) => explodir(e.currentTarget, () => flushSync(() => setConfigurando(true)), true)} />
+          <GlassButton size="lg" aria-label="Sair" className="w-12 !px-0" icon={<HugeiconsIcon icon={Logout01Icon} />} onClick={sair} />
+        </div>
       </header>
       <nav aria-label="Principal" className="fixed inset-x-0 top-4 z-30 mx-auto hidden w-fit md:block">{abas('md')}</nav>
       <main className="mx-auto flex max-w-6xl flex-col gap-4 px-4 pt-4 pb-32 sm:px-6 md:pb-12">
@@ -134,6 +150,7 @@ function Painel() {
       <nav aria-label="Principal" className="fixed inset-x-0 bottom-0 z-30 flex justify-center px-2 pb-[max(12px,env(safe-area-inset-bottom))] md:hidden">
         {abas('lg', 'gap-0! p-0! [&_[role=radio]]:h-11! [&_[role=radio]]:px-2.5! [&_[role=radio]]:text-xs! max-[374px]:[&_[role=radio]]:px-1.5! max-[374px]:[&_[role=radio]]:text-[11px]!')}
       </nav>
+      {configurando && <Configuracoes aoFechar={() => setConfigurando(false)} />}
     </div>
   )
 }
