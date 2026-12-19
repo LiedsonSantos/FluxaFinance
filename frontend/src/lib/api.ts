@@ -1,3 +1,5 @@
+import { daApi } from './dinheiro'
+
 export type Tipo = 'DESPESA' | 'OBJETIVO' | 'RESERVA'
 export const TIPOS: { valor: Tipo; nome: string; plural: string; cor: string }[] = [
   { valor: 'DESPESA', nome: 'Despesa', plural: 'Despesas', cor: 'var(--despesa)' },
@@ -7,7 +9,7 @@ export const TIPOS: { valor: Tipo; nome: string; plural: string; cor: string }[]
 export const tipoDe = (t: Tipo | null) => TIPOS.find((x) => x.valor === t)
 
 export type Categoria = {
-  id: number; nome: string; tipo: Tipo; valorPlanejado: number | null; valorMeta: number | null; prazoMeta: string | null
+  id: number; nome: string; tipo: Tipo; valorPlanejado: number | null; custoFixo: boolean; valorMeta: number | null; prazoMeta: string | null
   metaAtingidaEm: string | null; metaConcluidaEm: string | null; cofreId: number; saldoCofre: number; maiorSaldoCofre: number
 }
 export type CategoriaNoMes = {
@@ -17,6 +19,11 @@ export type Mes = {
   mes: string; operacoes: number; valorInformado: number; totalDistribuido: number; naoAlocado: number; totalRetirado: number
   categorias: CategoriaNoMes[]
 }
+/** Quanto ainda falta destinar neste mês para cada custo fixo, em centavos. */
+export const faltaDosFixos = (categorias: Categoria[], mes: Mes): Record<number, number> =>
+  Object.fromEntries(categorias.filter((c) => c.custoFixo && !c.metaConcluidaEm).map((c) => [
+    c.id, Math.max(0, daApi(c.valorPlanejado ?? 0) - daApi(mes.categorias.find((m) => m.cofreId === c.cofreId)?.destinado ?? 0)),
+  ]))
 export type Acumulado = { totalDistribuido: number; entradasManuais: number; totalRetirado: number; saldoCofres: number }
 export type Item = { id: number; categoriaIdHistorico: number; categoriaNome: string; valorAtribuido: number }
 export type Distribuicao = {

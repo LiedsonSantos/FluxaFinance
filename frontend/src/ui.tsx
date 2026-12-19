@@ -1,7 +1,8 @@
-import { useEffect, useId, useState, type ComponentProps, type FocusEvent, type FormEvent, type ReactNode } from 'react'
+import { useEffect, useId, useRef, useState, type ComponentProps, type FocusEvent, type FormEvent, type KeyboardEvent, type ReactNode } from 'react'
+import { HugeiconsIcon } from '@hugeicons/react'
+import { ArrowLeft01Icon, ArrowLeftDoubleIcon, ArrowRight01Icon, ArrowRightDoubleIcon, ViewIcon, ViewOffSlashIcon } from '@hugeicons/core-free-icons'
 import { GlassSlideToConfirm } from '@/components/liquid-glass'
 import { Switch } from '@/components/liquid-glass/controls/Switch'
-import { GlassDateReel } from '@/components/liquid-glass/glass-date-reel'
 import { GlassInput } from '@/components/liquid-glass/glass-input'
 import type { GlassOptics } from '@/components/liquid-glass/glass-layer'
 import { GlassDialog, GlassDialogClose, GlassDialogContent, GlassDialogDescription, GlassDialogFooter, GlassDialogTitle } from '@/components/liquid-glass/glass-dialog'
@@ -26,6 +27,21 @@ export function Campo({ rotulo, dica, aoMudar, ...resto }: CampoProps) {
       <GlassInput id={id} size="lg" material="tinted" className={CAMPO} clearLabel="Limpar" clearable={resto.type !== 'password'} aria-describedby={dica ? `${id}-d` : undefined} onValueChange={aoMudar} {...resto} />
       {dica && <p id={`${id}-d`} className="px-1 text-[13px] opacity-80">{dica}</p>}
     </div>
+  )
+}
+
+/** Campo de senha com o botão de mostrar o que foi digitado. */
+export function CampoSenha(props: Omit<CampoProps, 'type' | 'end'>) {
+  const [visivel, setVisivel] = useState(false)
+  return (
+    <Campo
+      {...props} type={visivel ? 'text' : 'password'} clearable={false} autoCapitalize="none" spellCheck={false}
+      end={
+        <button type="button" aria-label="Mostrar senha" aria-pressed={visivel} onClick={() => setVisivel(!visivel)} className="-mr-2.5 grid size-9 place-items-center rounded-full">
+          <HugeiconsIcon icon={visivel ? ViewOffSlashIcon : ViewIcon} />
+        </button>
+      }
+    />
   )
 }
 
@@ -87,20 +103,113 @@ export function Escolha({ rotulo, valor, aoMudar, opcoes }: { rotulo: string; va
 const iso = (d: Date) => new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10)
 const daquiAMeses = (n: number) => { const d = new Date(); return iso(new Date(d.getFullYear(), d.getMonth() + n, d.getDate())) }
 
-/** Data opcional em rolos que giram, como no iPhone. Vazio significa sem data. */
-export function CampoData({ rotulo, valor, aoMudar, disabled }: { rotulo: string; valor: string; aoMudar: (v: string) => void; disabled?: boolean }) {
-  const hoje = iso(new Date())
+/** Parte de um formulário que aparece e some crescendo, sem a janela dar um salto. */
+export function Abre({ aberto, children }: { aberto: boolean; children: ReactNode }) {
   return (
-    <div data-fixo="" className="flex flex-col gap-2 px-1">
-      <Switch label={rotulo} checked={valor !== ''} disabled={disabled} theme={ESCURO ? 'dark' : 'light'} color={ESCURO ? '#8e8e93' : '#000000'} onChange={(liga) => aoMudar(liga ? daquiAMeses(6) : '')} />
-      {valor !== '' && (
-        <div className="flex justify-center rounded-[24px] bg-current/5 px-2">
-          <GlassDateReel aria-label={rotulo} mode="date" locale="pt-BR" value={valor} min={valor < hoje ? valor : hoje} max={`${new Date().getFullYear() + 40}-12-31`} disabled={disabled} onValueChange={(v) => v && aoMudar(v)} />
-        </div>
-      )}
+    <div
+      className="abre" data-aberto={aberto || undefined} inert={!aberto}
+      onTransitionEnd={(e) => { if (aberto && e.target === e.currentTarget && e.propertyName === 'grid-template-rows') e.currentTarget.scrollIntoView({ block: 'nearest', behavior: 'smooth' }) }}
+    >
+      <div className="min-h-0">{children}</div>
     </div>
   )
 }
+
+export function Chave({ rotulo, ligada, aoMudar, disabled }: { rotulo: string; ligada: boolean; aoMudar: (v: boolean) => void; disabled?: boolean }) {
+  return (
+    <div data-fixo="" className="px-1">
+      <Switch label={rotulo} checked={ligada} disabled={disabled} theme={ESCURO ? 'dark' : 'light'} color={ESCURO ? '#8e8e93' : '#000000'} onChange={aoMudar} />
+    </div>
+  )
+}
+
+const dia = (texto: string) => new Date(`${texto}T12:00:00`)
+const SEMANA = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb']
+const SETAS: Record<string, number> = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 }
+
+/** Um mês por vez, sempre com seis semanas, para nada mudar de lugar. Dias que já passaram não podem ser escolhidos. */
+function Calendario({ valor, aoMudar, disabled }: { valor: string; aoMudar: (v: string) => void; disabled?: boolean }) {
+  const hoje = iso(new Date())
+  const [mes, setMes] = useState(valor.slice(0, 7))
+  const grade = useRef<HTMLDivElement>(null)
+  const focar = useRef(false)
+  useEffect(() => setMes(valor.slice(0, 7)), [valor])
+  useEffect(() => {
+    if (!focar.current) return
+    focar.current = false
+    grade.current?.querySelector<HTMLElement>('[aria-pressed=true]')?.focus()
+  }, [valor, mes])
+
+  const primeiro = dia(`${mes}-01`)
+  const outroMes = (n: number) => iso(new Date(primeiro.getFullYear(), primeiro.getMonth() + n, 1, 12)).slice(0, 7)
+  const quantos = new Date(primeiro.getFullYear(), primeiro.getMonth() + 1, 0).getDate()
+  const dias = Array.from({ length: quantos }, (_, i) => `${mes}-${String(i + 1).padStart(2, '0')}`)
+  const parada = dias.includes(valor) && valor >= hoje ? valor : dias.find((d) => d >= hoje)
+  const limite = `${new Date().getFullYear() + 40}-12`
+  const teclar = (e: KeyboardEvent) => {
+    const passo = SETAS[e.key]
+    if (!passo || !parada) return
+    e.preventDefault()
+    const d = dia(parada)
+    d.setDate(d.getDate() + passo)
+    const novo = iso(d)
+    if (novo < hoje || novo.slice(0, 7) > limite) return
+    focar.current = true
+    // Mês e dia mudam no mesmo desenho; em dois, uma tecla rápida cairia no mês errado.
+    setMes(novo.slice(0, 7))
+    aoMudar(novo)
+  }
+  const ir = (nome: string, n: number, icone: typeof ArrowLeft01Icon) => {
+    const alvo = outroMes(n)
+    // Um ano para trás para no mês de hoje, em vez de travar.
+    const destino = alvo < hoje.slice(0, 7) ? hoje.slice(0, 7) : alvo
+    return (
+      <button type="button" aria-label={nome} disabled={disabled || destino === mes || mes < hoje.slice(0, 7) && n < 0 || destino > limite} onClick={() => setMes(destino)} className="grid size-9 place-items-center rounded-full hover:bg-current/8 disabled:opacity-30 [&_svg]:size-5">
+        <HugeiconsIcon icon={icone} />
+      </button>
+    )
+  }
+  return (
+    <div className="rounded-[24px] bg-current/5 p-3">
+      <div className="flex items-center">
+        {ir('Ano anterior', -12, ArrowLeftDoubleIcon)}{ir('Mês anterior', -1, ArrowLeft01Icon)}
+        <p aria-live="polite" className="flex-1 text-center font-semibold first-letter:uppercase">{primeiro.toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' })}</p>
+        {ir('Próximo mês', 1, ArrowRight01Icon)}{ir('Próximo ano', 12, ArrowRightDoubleIcon)}
+      </div>
+      <div aria-hidden className="mt-1 grid grid-cols-7 text-center text-[13px] opacity-80">{SEMANA.map((s) => <span key={s}>{s}</span>)}</div>
+      <div ref={grade} role="group" aria-label="Dia" onKeyDown={teclar} className="numeros grid h-[216px] grid-cols-7 grid-rows-6 justify-items-center">
+        {dias.map((d, i) => (
+          <button
+            key={d} type="button" disabled={disabled || d < hoje} aria-pressed={d === valor} aria-current={d === hoje ? 'date' : undefined} tabIndex={d === parada ? 0 : -1}
+            aria-label={dia(d).toLocaleDateString('pt-BR', { day: 'numeric', month: 'long', year: 'numeric' })} onClick={() => aoMudar(d)} style={i ? undefined : { gridColumnStart: primeiro.getDay() + 1 }}
+            className="size-9 rounded-full text-[15px] hover:bg-current/10 disabled:opacity-35 aria-[current=date]:font-bold aria-[current=date]:underline aria-pressed:bg-destaque aria-pressed:font-semibold aria-pressed:text-sobre-destaque"
+          >
+            {i + 1}
+          </button>
+        ))}
+      </div>
+    </div>
+  )
+}
+
+/** Data opcional. Vazio significa sem data. */
+export function CampoData({ rotulo, valor, aoMudar, disabled }: { rotulo: string; valor: string; aoMudar: (v: string) => void; disabled?: boolean }) {
+  // Ao desligar, o calendário ainda mostra a data enquanto se fecha.
+  const [ultima, setUltima] = useState(valor || daquiAMeses(6))
+  const mudar = (v: string) => { if (v) setUltima(v); aoMudar(v) }
+  return (
+    <div data-fixo="" className="flex flex-col gap-4">
+      <Chave rotulo={rotulo} ligada={valor !== ''} disabled={disabled} aoMudar={(liga) => mudar(liga ? ultima : '')} />
+      <Abre aberto={valor !== ''}>
+        <Calendario valor={ultima} aoMudar={mudar} disabled={disabled} />
+        <p className="px-1 pt-1.5 text-[13px] opacity-80">Prazo: {dia(ultima).toLocaleDateString('pt-BR', { day: 'numeric', month: 'long', year: 'numeric' })}</p>
+      </Abre>
+    </div>
+  )
+}
+
+/** O vidro do diálogo é todo fosco: sem isso, 11% da página passa nítida e os textos de trás se misturam aos da janela. */
+const FOSCO: GlassOptics = { frostMix: 1 }
 
 /**
  * Diálogo de vidro com formulário: só fecha quando o servidor confirma; o erro aparece ali mesmo.
@@ -131,8 +240,8 @@ export function Dialogo({ titulo, descricao, acao, deslize, pode = true, aoEnvia
   }
   return (
     <GlassDialog open onOpenChange={(aberto) => { if (!aberto && !enviando) aoFechar() }}>
-      <GlassDialogContent>
-        <Janela doClique />
+      <GlassDialogContent tint={0.74} blur={18} optics={FOSCO}>
+        <Janela />
         <GlassDialogTitle>{titulo}</GlassDialogTitle>
         {descricao && <GlassDialogDescription>{descricao}</GlassDialogDescription>}
         <form onSubmit={enviar} className="flex min-h-0 flex-col gap-4">

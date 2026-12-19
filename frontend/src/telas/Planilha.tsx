@@ -5,7 +5,7 @@ import { GlassActionButton, GlassButton } from '@/components/liquid-glass'
 import { toast } from '@/components/liquid-glass/glass-toast'
 import type { TelaProps } from '../App'
 import { Operacoes } from '../Operacoes'
-import { api, nomeMes, type Distribuicao, type Proposta } from '../lib/api'
+import { api, faltaDosFixos, nomeMes, type Distribuicao, type Proposta } from '../lib/api'
 import { daApi, paraApi, porcento, reais, type Centavos } from '../lib/dinheiro'
 import { CampoDinheiro, EntradaDinheiro, Marca, NEUTRO, PRINCIPAL, SECUNDARIO, TituloTela, Vazio } from '../ui'
 
@@ -34,8 +34,11 @@ export function Planilha({ dados, recarregar, ir }: TelaProps) {
     ...ativas.map((c) => ({ id: c.id, nome: c.nome, tipo: c.tipo, travada: false })),
     ...encerradas.map((i) => ({ id: i.categoriaIdHistorico, nome: i.categoriaNome, tipo: null, travada: true })),
   ]
-  const total = linhas.reduce((s, l) => s + (valores[l.id] ?? 0), 0)
-  const invalido = disponivel === null || linhas.some((l) => valores[l.id] === null)
+  // Numa distribuição nova, cada custo fixo já vem com o que falta neste mês; digitar por cima vale mais.
+  const fixos = editando ? {} : faltaDosFixos(ativas, dados.meses.at(-1)!)
+  const valorDe = (id: number) => (valores[id] === undefined ? fixos[id] ?? 0 : valores[id])
+  const total = linhas.reduce((s, l) => s + (valorDe(l.id) ?? 0), 0)
+  const invalido = disponivel === null || linhas.some((l) => valorDe(l.id) === null)
   const resto = (disponivel ?? 0) - total
 
   const limpar = () => {
@@ -78,18 +81,16 @@ export function Planilha({ dados, recarregar, ir }: TelaProps) {
     setErro('')
     const corpo = {
       valorDisponivel: paraApi(disponivel!),
-      itens: linhas.filter((l) => valores[l.id]).map((l) => ({ categoriaId: l.id, valorAtribuido: paraApi(valores[l.id]!) })),
+      itens: linhas.filter((l) => valorDe(l.id)).map((l) => ({ categoriaId: l.id, valorAtribuido: paraApi(valorDe(l.id)!) })),
     }
     const description = `${reais(total)} destinados às categorias.`
-    if (editando) {
-      await api(`/distribuicoes/${editando.id}`, 'PUT', corpo)
-      toast.success('Distribuição atualizada', { description })
-    } else {
-      const nova = await api<Distribuicao>('/distribuicoes', 'POST', corpo)
-      toast.success('Distribuição confirmada', { description, action: { label: 'Desfazer', onAction: () => desfazer(nova.id) } })
-    }
-    limpar()
+    const nova = editando ? null : await api<Distribuicao>('/distribuicoes', 'POST', corpo)
+    if (editando) await api(`/distribuicoes/${editando.id}`, 'PUT', corpo)
+    // Primeiro a lista em dia, depois o aviso: ninguém clica em "Desfazer" numa linha que ainda vai mudar de lugar.
     await atualizarTudo()
+    limpar()
+    if (nova) toast.success('Distribuição confirmada', { description, action: { label: 'Desfazer', onAction: () => desfazer(nova.id) } })
+    else toast.success('Distribuição atualizada', { description })
   }
 
   return (
@@ -128,7 +129,8 @@ export function Planilha({ dados, recarregar, ir }: TelaProps) {
               <tbody>
                 {linhas.map((l) => {
                   const nota = l.travada ? 'Categoria encerrada: este valor não muda.' : sugestao?.proposta.itens.find((i) => i.categoriaId === l.id)?.justificativa
-                  const valor = valores[l.id]
+                    ?? (fixos[l.id] === undefined ? undefined : fixos[l.id] ? 'Custo fixo' : 'Custo fixo, já separado neste mês')
+                  const valor = valorDe(l.id)
                   return (
                     <tr key={l.id}>
                       <td>
@@ -138,7 +140,7 @@ export function Planilha({ dados, recarregar, ir }: TelaProps) {
                       <td className="valor max-sm:hidden">{porcento(valor ?? 0, disponivel ?? 0)}</td>
                       <td className="valor">
                         <div className="flex justify-end">
-                          <EntradaDinheiro disabled={l.travada} aria-label={`Valor para ${l.nome}`} valor={valor === undefined ? 0 : valor} aoMudar={(c) => setValores((v) => ({ ...v, [l.id]: c }))} />
+                          <EntradaDinheiro disabled={l.travada} aria-label={`Valor para ${l.nome}`} valor={valor} aoMudar={(c) => setValores((v) => ({ ...v, [l.id]: c }))} />
                         </div>
                       </td>
                     </tr>
@@ -149,8 +151,8 @@ export function Planilha({ dados, recarregar, ir }: TelaProps) {
             <div className="mt-4 flex flex-wrap items-center justify-between gap-4 border-t border-linha pt-4">
               <div aria-live="polite">
                 <p className="text-lg font-semibold">{reais(total)} destinados</p>
-                <p className={resto < 0 || invalido ? 'font-medium text-erro' : 'text-apoio'}>
-                  {invalido ? 'Corrija os valores marcados.' : resto < 0 ? `Passou ${reais(-resto)} do valor disponível.` : `${reais(resto)} sem destino`}
+                <p className={(resto < 0 && disponivel !== 0) || invalido ? 'font-medium text-erro' : 'text-apoio'}>
+                  {invalido ? 'Corrija os valores marcados.' : resto < 0 && disponivel === 0 ? 'Informe quanto você quer distribuir.' : resto < 0 ? `Passou ${reais(-resto)} do valor disponível.` : `${reais(resto)} sem destino`}
                 </p>
               </div>
               <div className="flex flex-wrap gap-3">

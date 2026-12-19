@@ -40,14 +40,14 @@ function situacao(c: Categoria) {
   if (c.metaConcluidaEm) return `Meta concluída em ${dataCurta(c.metaConcluidaEm)}`
   if (c.metaAtingidaEm) return 'Meta alcançada'
   if (c.valorMeta !== null) return `${porcento(daApi(c.saldoCofre), daApi(c.valorMeta))} de ${reais(daApi(c.valorMeta))}`
-  return tipoDe(c.tipo)!.nome
+  return c.custoFixo ? 'Custo fixo' : tipoDe(c.tipo)!.nome
 }
 
 function detalhes(c: Categoria) {
   const frases = [`${situacao(c)}.`]
   if (c.valorMeta !== null && !c.metaAtingidaEm) frases.push(`Faltam ${reais(Math.max(0, daApi(c.valorMeta) - daApi(c.saldoCofre)))}.`)
   if (c.prazoMeta && !c.metaConcluidaEm) frases.push(`Prazo: ${dataCurta(c.prazoMeta)}.`)
-  if (c.valorPlanejado) frases.push(`Plano de ${reais(daApi(c.valorPlanejado))} por mês.`)
+  if (c.valorPlanejado) frases.push(`${c.custoFixo ? 'Valor' : 'Plano'} de ${reais(daApi(c.valorPlanejado))} por mês.`)
   if (c.metaConcluidaEm) frases.push('A categoria sai da lista um mês depois da conclusão; o histórico fica.')
   else if (c.metaAtingidaEm) frases.push('Ao zerar o cofre, a meta é concluída.')
   return frases.join(' ')

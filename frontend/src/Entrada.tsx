@@ -4,7 +4,7 @@ import { GlassButton, GlassCard } from '@/components/liquid-glass'
 import { sweepFrom, sweepPage } from '@/components/liquid-glass/glass-sweep'
 import { abrirSessao, api, autenticar } from './lib/api'
 import { Janela } from './Janela'
-import { Campo, PRINCIPAL, VIDRO } from './ui'
+import { Campo, CampoSenha, PRINCIPAL, VIDRO } from './ui'
 
 /** A onda que atravessa a tela ao entrar, em preto e branco. */
 const ONDA = ['#000000', '#48484a', '#aeaeb2', '#ffffff']
@@ -58,7 +58,7 @@ export function Entrada() {
           <form ref={cartao} key={String(contaCriada)} onSubmit={enviar} className="em-sequencia mt-6 flex flex-col gap-4">
             {!contaCriada && <Campo rotulo="Nome" name="nome" required maxLength={100} autoComplete="name" />}
             <Campo rotulo="E-mail" name="email" type="email" required maxLength={150} autoComplete="username" />
-            <Campo rotulo="Senha" name="senha" type="password" required minLength={contaCriada ? undefined : 12} maxLength={72}
+            <CampoSenha rotulo="Senha" name="senha" required minLength={contaCriada ? undefined : 12} maxLength={72}
               autoComplete={contaCriada ? 'current-password' : 'new-password'} dica={contaCriada ? undefined : 'Use pelo menos 12 caracteres.'} />
             {!contaCriada && <Campo rotulo="Chave de instalação" name="chave" required autoComplete="off" dica="Aparece na janela que abriu o FluxaFinance pela primeira vez." />}
             <GlassButton type="submit" size="lg" material="tinted" disabled={enviando} className={`mt-2 w-full ${PRINCIPAL}`}>

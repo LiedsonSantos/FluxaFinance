@@ -6,11 +6,13 @@ São necessários Java 25 e Node.js 22. Dê dois cliques em `iniciar.cmd`.
 
 Na primeira vez ele gera as chaves em `.env.local`, compila o programa, abre `http://127.0.0.1:8080` e mostra na janela a **chave de instalação** pedida na tela de criar conta. Fechar a janela encerra o FluxaFinance.
 
+Para abrir também no celular, use `iniciar-celular.cmd`: a janela mostra o endereço. O celular precisa estar na mesma rede. A conexão não é criptografada; use só em rede de confiança.
+
 ## Dados e cópia de segurança
 
 Os dados ficam em `dados/fluxa.mv.db`. Para guardar uma cópia, feche o FluxaFinance e copie a pasta `dados`.
 
-O endereço padrão do banco usa `WRITE_DELAY=0`. Não remova: sem essa opção, uma queda de energia apagou operações já confirmadas nos testes.
+O endereço padrão do banco usa `WRITE_DELAY=0` e `REUSE_SPACE=FALSE`. Não remova: sem a primeira, uma queda de energia apagou operações já confirmadas nos testes; sem a segunda, fechar o programa à força fez o banco voltar a uma versão antiga.
 
 Para usar PostgreSQL, acrescente ao `.env.local`: `FLUXA_DB_URL=jdbc:postgresql://localhost:5432/fluxa`, `FLUXA_DB_USER` e `FLUXA_DB_PASSWORD`. Essa opção ainda não foi testada.
 

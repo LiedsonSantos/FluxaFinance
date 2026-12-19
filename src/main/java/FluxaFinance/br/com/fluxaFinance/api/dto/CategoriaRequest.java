@@ -13,6 +13,7 @@ public record CategoriaRequest(
         @NotNull(message = "Escolha o tipo da categoria.") TipoCategoria tipo,
         @DecimalMin(value = "0", message = "O valor planejado não pode ser negativo.")
         @Digits(integer = 17, fraction = 2, message = "Use no máximo duas casas decimais.") BigDecimal valorPlanejado,
+        Boolean custoFixo,
         @DecimalMin(value = "0.01", message = "A meta deve ser maior que zero.")
         @Digits(integer = 17, fraction = 2, message = "Use no máximo duas casas decimais.") BigDecimal valorMeta,
         LocalDate prazoMeta,

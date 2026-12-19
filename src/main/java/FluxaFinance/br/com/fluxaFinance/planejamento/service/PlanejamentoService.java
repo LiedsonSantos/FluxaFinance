@@ -47,7 +47,8 @@ public class PlanejamentoService {
         List<ResumoMes> meses = consolidacaoService.ultimosMeses(MESES_DA_MEDIA + 1);
         List<CategoriaPadrao> categorias = categoriaService.listarCategorias().stream()
                 .filter(c -> c.getMetaConcluidaEm() == null)
-                .sorted(Comparator.comparingInt((CategoriaPadrao c) -> prioridade(c.getTipo()))
+                .sorted(Comparator.comparing((CategoriaPadrao c) -> !c.isCustoFixo())
+                        .thenComparingInt(c -> prioridade(c.getTipo()))
                         .thenComparing(c -> c.getPrazoMeta() == null ? LocalDate.MAX : c.getPrazoMeta())
                         .thenComparing(CategoriaPadrao::getId))
                 .toList();
@@ -65,7 +66,7 @@ public class PlanejamentoService {
                     ConsolidacaoService.percentual(sugerido, valorDisponivel), justificativa));
         }
         return new Proposta(valorDisponivel, valorDisponivel.subtract(restante), restante, itens, List.of(
-                "Despesas vêm primeiro, depois objetivos (prazo mais próximo antes) e, por fim, reservas.",
+                "Custos fixos vêm primeiro, depois as outras despesas, os objetivos (prazo mais próximo antes) e, por fim, reservas.",
                 "Cada categoria usa o valor planejado por mês; sem ele, o necessário para cumprir o prazo da meta ou a média dos últimos 3 meses.",
                 "O que você já destinou neste mês é descontado.",
                 "Nada é gravado até você confirmar a distribuição."));
@@ -79,7 +80,7 @@ public class PlanejamentoService {
         String motivo;
         if (temPlanejado(categoria)) {
             alvoMensal = categoria.getValorPlanejado();
-            motivo = "Você planejou " + reais(alvoMensal) + " por mês.";
+            motivo = categoria.isCustoFixo() ? "Custo fixo de " + reais(alvoMensal) + " por mês." : "Você planejou " + reais(alvoMensal) + " por mês.";
         } else if (categoria.getValorMeta() != null && categoria.getPrazoMeta() != null && mesesAte(categoria.getPrazoMeta()) > 0) {
             alvoMensal = necessarioPorMes(categoria, jaDestinado);
             motivo = "Para chegar a " + reais(categoria.getValorMeta()) + " até " + nomeDoMes(categoria.getPrazoMeta())
@@ -109,9 +110,11 @@ public class PlanejamentoService {
         List<ResumoMes> meses = consolidacaoService.ultimosMeses(MESES_DA_MEDIA + 1);
         ResumoMes atual = meses.getLast(), anterior = meses.get(meses.size() - 2);
         List<Recomendacao> lista = new ArrayList<>();
-        for (CategoriaPadrao c : categoriaService.listarCategorias()) avaliarMeta(c, atual, meses, lista);
+        List<CategoriaPadrao> categorias = categoriaService.listarCategorias();
+        List<Integer> fixos = categorias.stream().filter(CategoriaPadrao::isCustoFixo).map(CategoriaPadrao::getId).toList();
+        for (CategoriaPadrao c : categorias) avaliarMeta(c, atual, meses, lista);
         for (ResumoMes.CategoriaNoMes c : atual.categorias())
-            if (c.tipo() == TipoCategoria.DESPESA) avaliarDespesa(c, atual, anterior, lista);
+            if (c.tipo() == TipoCategoria.DESPESA) avaliarDespesa(c, fixos.contains(c.categoriaId()), atual, anterior, lista);
         if (atual.naoAlocado().signum() > 0)
             lista.add(new Recomendacao("VALOR_LIVRE", "Há dinheiro sem destino neste mês",
                     "Parte do valor informado ainda não foi destinada. Deixar assim é uma escolha válida; direcionar é uma possibilidade.",
@@ -138,7 +141,7 @@ public class PlanejamentoService {
                     "Aumentar " + reais(necessario.subtract(contribuicao)) + " por mês mantém o prazo."));
     }
 
-    private void avaliarDespesa(ResumoMes.CategoriaNoMes c, ResumoMes atual, ResumoMes anterior, List<Recomendacao> lista) {
+    private void avaliarDespesa(ResumoMes.CategoriaNoMes c, boolean fixo, ResumoMes atual, ResumoMes anterior, List<Recomendacao> lista) {
         BigDecimal antes = destinadoNoCofre(anterior, c.cofreId());
         BigDecimal aumento = c.destinado().subtract(antes);
         if (antes.signum() > 0 && ConsolidacaoService.percentual(aumento, antes).compareTo(LIMITE_CRESCIMENTO) >= 0)
@@ -146,7 +149,8 @@ public class PlanejamentoService {
                     "O valor destinado subiu 20% ou mais. Vale conferir se o aumento foi planejado.",
                     List.of(new Dado("Mês passado", reais(antes)), new Dado("Este mês", reais(c.destinado()))),
                     "Voltar ao valor do mês passado liberaria " + reais(aumento) + " por mês."));
-        if (c.percentual().compareTo(LIMITE_CONCENTRACAO) >= 0 && atual.categorias().size() > 1)
+        // Não adianta sugerir cortar 10% de um valor que não se escolhe, como um aluguel.
+        if (!fixo && c.percentual().compareTo(LIMITE_CONCENTRACAO) >= 0 && atual.categorias().size() > 1)
             lista.add(new Recomendacao("CATEGORIA_PESADA", c.nome() + " concentra boa parte do mês",
                     "Uma despesa com 40% ou mais do total distribuído deixa menos espaço para objetivos e reservas.",
                     List.of(new Dado("Participação", c.percentual().toPlainString().replace('.', ',') + "%"), new Dado("Valor", reais(c.destinado()))),

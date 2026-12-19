@@ -6,6 +6,7 @@ import jakarta.persistence.EnumType;
 import java.time.LocalDate;
 import FluxaFinance.br.com.fluxaFinance.cofre.domain.Cofre;
 import jakarta.persistence.*;
+import org.hibernate.annotations.ColumnDefault;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 
@@ -23,6 +24,10 @@ public class CategoriaPadrao {
     // Quanto o usuário pretende destinar por mês (planejado x realizado, RF-12 e RF-14).
     @Column(precision = 19, scale = 2)
     private BigDecimal valorPlanejado;
+    // Conta de valor certo todo mês: entra sozinha em cada nova distribuição até completar o valor planejado.
+    @Column(nullable = false)
+    @ColumnDefault("false")
+    private boolean custoFixo;
     private LocalDate prazoMeta;
     @Column(precision = 19, scale = 2)
     private BigDecimal valorMeta;
@@ -45,6 +50,8 @@ public class CategoriaPadrao {
     public void setTipo(TipoCategoria tipo) { this.tipo = tipo; }
     public BigDecimal getValorPlanejado() { return valorPlanejado; }
     public void setValorPlanejado(BigDecimal valorPlanejado) { this.valorPlanejado = valorPlanejado; }
+    public boolean isCustoFixo() { return custoFixo; }
+    public void setCustoFixo(boolean custoFixo) { this.custoFixo = custoFixo; }
     public LocalDate getPrazoMeta() { return prazoMeta; }
     public void setPrazoMeta(LocalDate prazoMeta) { this.prazoMeta = prazoMeta; }
     public BigDecimal getValorMeta() { return valorMeta; }

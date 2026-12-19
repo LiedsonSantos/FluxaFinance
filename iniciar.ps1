@@ -1,5 +1,5 @@
-﻿# Inicia o FluxaFinance. Na primeira vez, cria as chaves em .env.local (fora do Git) e compila o programa.
-param([switch]$SemNavegador)
+﻿# Inicia o FluxaFinance. Com -Celular, aceita também outros aparelhos da mesma rede. Na primeira vez, cria as chaves em .env.local (fora do Git) e compila o programa.
+param([switch]$SemNavegador, [switch]$Celular)
 $ErrorActionPreference = 'Stop'
 Set-Location $PSScriptRoot
 $endereco = 'http://127.0.0.1:8080'
@@ -8,7 +8,27 @@ function Get-ContaCriada {
     try { (Invoke-RestMethod "$endereco/api/auth/status" -TimeoutSec 2).contaCriada } catch { $null }
 }
 
+# Endereços deste computador que um celular na mesma rede consegue abrir.
+function Show-EnderecoCelular {
+    Write-Host "`nNo celular, ligado na mesma rede, abra um destes endereços:"
+    Get-NetIPAddress -AddressFamily IPv4 -AddressState Preferred |
+        Where-Object IPAddress -match '^(192\.168\.|10\.|172\.(1[6-9]|2\d|3[01])\.)' |
+        ForEach-Object {
+            $rede = if ($_.IPAddress -eq '192.168.137.1') { 'hotspot deste computador' } else { $_.InterfaceAlias }
+            Write-Host "  http://$($_.IPAddress):$(([uri]$endereco).Port)   ($rede)"
+        }
+    Write-Host 'Use só em rede de confiança: a conexão não é criptografada.'
+}
+
 if ($null -ne (Get-ContaCriada)) {
+    if ($Celular) {
+        $escuta = Get-NetTCPConnection -LocalPort ([uri]$endereco).Port -State Listen
+        if (-not ($escuta | Where-Object LocalAddress -ne '127.0.0.1')) {
+            Write-Host 'O FluxaFinance já está aberto, mas só para este computador. Feche a outra janela preta e abra este arquivo de novo.'
+            exit 1
+        }
+        Show-EnderecoCelular
+    }
     Write-Host "O FluxaFinance já está aberto em $endereco"
     if (-not $SemNavegador) { Start-Process $endereco }
     exit 0
@@ -30,6 +50,8 @@ foreach ($linha in Get-Content .env.local) {
         [Environment]::SetEnvironmentVariable($nome, $valor)
     }
 }
+
+if ($Celular) { $env:FLUXA_ENDERECO = '0.0.0.0' }
 
 # Compila quando ainda não há programa pronto ou quando o código mudou depois da última compilação.
 $marca = 'target\.compilado'
@@ -63,9 +85,11 @@ try {
         Start-Sleep -Milliseconds 500
     }
     Write-Host "`nFluxa aberto em $endereco. Feche esta janela para encerrar."
+    if ($Celular) { Show-EnderecoCelular }
     if (-not $conta) { Write-Host "`nChave de instalação, para criar sua conta:`n$env:FLUXA_BOOTSTRAP_KEY`n" }
     if (-not $SemNavegador) { Start-Process $endereco }
     $processo.WaitForExit()
 } finally {
-    if (-not $processo.HasExited) { $processo.Kill() }
+    # Ao encerrar com Ctrl+C, o programa também recebe o aviso e fecha o banco; só é forçado se não terminar.
+    if (-not $processo.HasExited -and -not $processo.WaitForExit(8000)) { $processo.Kill() }
 }

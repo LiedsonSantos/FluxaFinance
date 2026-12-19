@@ -42,7 +42,15 @@ public class CategoriaService {
     @Transactional
     public CategoriaPadrao criarCategoria(String nome, TipoCategoria tipo, BigDecimal valorPlanejado,
                                           BigDecimal valorMeta, LocalDate prazoMeta, BigDecimal valorJaAcumulado) {
+        return criarCategoria(nome, tipo, valorPlanejado, false, valorMeta, prazoMeta, valorJaAcumulado);
+    }
+
+    @Transactional
+    public CategoriaPadrao criarCategoria(String nome, TipoCategoria tipo, BigDecimal valorPlanejado, boolean custoFixo,
+                                          BigDecimal valorMeta, LocalDate prazoMeta, BigDecimal valorJaAcumulado) {
+        validarCustoFixo(custoFixo, tipo, valorPlanejado);
         CategoriaPadrao categoria = criarCategoria(nome, tipo, valorPlanejado);
+        categoria.setCustoFixo(custoFixo);
         if (valorMeta != null) definirMeta(categoria.getId(), valorMeta, prazoMeta);
         else if (prazoMeta != null) throw new BusinessRuleException("Informe o valor da meta para definir um prazo.");
         if (valorJaAcumulado != null && valorJaAcumulado.signum() > 0)
@@ -81,13 +89,24 @@ public class CategoriaService {
     @Transactional(readOnly = true)
     public List<CategoriaPadrao> listarCategorias() { return categoriaRepository.findAll(); }
 
+    /** Com custoFixo nulo, a categoria continua como estava; ao deixar de ser despesa, deixa de ser custo fixo. */
     @Transactional
-    public CategoriaPadrao atualizarCategoria(Integer id, String nome, TipoCategoria tipo, BigDecimal valorPlanejado) {
+    public CategoriaPadrao atualizarCategoria(Integer id, String nome, TipoCategoria tipo, BigDecimal valorPlanejado, Boolean custoFixo) {
         validarTipoEPlanejado(tipo, valorPlanejado);
+        boolean fixo = custoFixo != null ? custoFixo : tipo == TipoCategoria.DESPESA && buscarCategoriaPorId(id).isCustoFixo();
+        validarCustoFixo(fixo, tipo, valorPlanejado);
         CategoriaPadrao categoria = atualizarNome(id, nome);
+        categoria.setCustoFixo(fixo);
         categoria.setTipo(tipo);
         categoria.setValorPlanejado(valorPlanejado);
         return categoriaRepository.save(categoria);
+    }
+
+    private void validarCustoFixo(boolean custoFixo, TipoCategoria tipo, BigDecimal valorPlanejado) {
+        if (!custoFixo) return;
+        if (tipo != TipoCategoria.DESPESA) throw new BusinessRuleException("Só uma despesa pode ser custo fixo.");
+        if (valorPlanejado == null || valorPlanejado.signum() <= 0)
+            throw new BusinessRuleException("Informe o valor por mês do custo fixo.");
     }
 
     private void validarTipoEPlanejado(TipoCategoria tipo, BigDecimal valorPlanejado) {

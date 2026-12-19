@@ -29,13 +29,13 @@ public class CategoriaController {
 
     @PostMapping @ResponseStatus(HttpStatus.CREATED)
     public CategoriaResponse criar(@Valid @RequestBody CategoriaRequest request) {
-        return resposta(service.criarCategoria(request.nome(), request.tipo(), request.valorPlanejado(),
+        return resposta(service.criarCategoria(request.nome(), request.tipo(), request.valorPlanejado(), Boolean.TRUE.equals(request.custoFixo()),
                 request.valorMeta(), request.prazoMeta(), request.valorJaAcumulado()));
     }
     @GetMapping public List<CategoriaResponse> listar() { return respostas(service.listarCategorias()); }
     @GetMapping("/{id}") public CategoriaResponse buscar(@PathVariable @Positive Integer id) { return resposta(service.buscarCategoriaPorId(id)); }
     @PutMapping("/{id}") public CategoriaResponse atualizar(@PathVariable @Positive Integer id, @Valid @RequestBody CategoriaRequest request) {
-        return resposta(service.atualizarCategoria(id, request.nome(), request.tipo(), request.valorPlanejado()));
+        return resposta(service.atualizarCategoria(id, request.nome(), request.tipo(), request.valorPlanejado(), request.custoFixo()));
     }
     @PutMapping("/{id}/meta") public CategoriaResponse definirMeta(@PathVariable @Positive Integer id, @Valid @RequestBody MetaRequest request) {
         return resposta(service.definirMeta(id, request.valorMeta(), request.prazoMeta()));

@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { flushSync } from 'react-dom'
 import { HugeiconsIcon } from '@hugeicons/react'
 import { Logout01Icon } from '@hugeicons/core-free-icons'
 import { GlassButton, GlassCard, GlassTabs } from '@/components/liquid-glass'
 import { GlassToaster } from '@/components/liquid-glass/glass-toast'
 import { Entrada } from './Entrada'
+import { Janela } from './Janela'
 import { api, sair, temSessao, type Acumulado, type Categoria, type CategoriaExcluida, type Mes, type Recomendacao } from './lib/api'
-import { useRevelar } from './revelar'
 import { PRINCIPAL, ROTULOS, VIDRO } from './ui'
 import { Cofres } from './telas/Cofres'
 import { Historico } from './telas/Historico'
@@ -22,6 +23,25 @@ const TELAS = [
 ] as const
 export type Tela = (typeof TELAS)[number]['value']
 const telaDaUrl = (): Tela => TELAS.find((t) => t.value === location.hash.slice(1))?.value ?? 'resumo'
+
+const MOLA = 'linear(0, 0.12, 0.35, 0.58, 0.76, 0.88, 0.96, 1, 1.015, 1.018, 1.013, 1.007, 1.002, 1)'
+
+/**
+ * Troca o que está na tela sem piscar: a imagem anterior se funde com a tela nova, que entra deslizando do lado da aba escolhida (`sentido`).
+ * A barra de abas fica fora da fusão e responde na hora (styles.css).
+ * A espera de 30 ms é para o vidro se desenhar já no lugar final; depois ele só é carregado junto.
+ * Na página em si só o lugar é animado, nunca a opacidade: o vidro guardaria a cor desbotada, e os painéis perderiam o desfoque.
+ */
+function trocar(mudar: () => void, sentido = 0) {
+  if (!document.startViewTransition || document.hidden || matchMedia('(prefers-reduced-motion: reduce)').matches) return mudar()
+  // Uma troca nova interrompe a anterior, que então rejeita `ready`: é esperado.
+  document.startViewTransition(() => {
+    flushSync(mudar)
+    if (sentido) document.querySelector('main')?.animate([{ transform: `translateX(${sentido * 44}px)` }, { transform: 'none' }], { duration: 420, delay: 30, easing: MOLA })
+  }).ready.catch(() => {})
+}
+
+const posicao = (tela: Tela) => TELAS.findIndex((t) => t.value === tela)
 
 export function App() {
   const [logado, setLogado] = useState(temSessao)
@@ -44,18 +64,27 @@ function Painel() {
   const [erro, setErro] = useState('')
   const ir = (t: Tela) => { location.hash = t }
   useEffect(() => {
-    const mudou = () => { setTela(telaDaUrl()); scrollTo(0, 0) }
+    let daqui = posicao(telaDaUrl())
+    const mudou = () => {
+      const la = posicao(telaDaUrl())
+      const sentido = Math.sign(la - daqui)
+      daqui = la
+      trocar(() => { setTela(telaDaUrl()); scrollTo(0, 0) }, sentido)
+    }
     addEventListener('hashchange', mudou)
     return () => removeEventListener('hashchange', mudou)
   }, [])
+  const carregado = useRef(false)
   const recarregar = useCallback(async () => {
     try {
       const [categorias, meses, acumulado, recomendacoes, excluidas] = await Promise.all([
         api<Categoria[]>('/categorias'), api<Mes[]>('/meses?quantidade=12'), api<Acumulado>('/meses/acumulado'),
         api<Recomendacao[]>('/planejamento/recomendacoes'), api<CategoriaExcluida[]>('/historico/categorias'),
       ])
-      setDados({ categorias, meses, acumulado, recomendacoes, excluidas })
-      setErro('')
+      const mostrar = () => { setDados({ categorias, meses, acumulado, recomendacoes, excluidas }); setErro('') }
+      if (carregado.current) mostrar()
+      else trocar(mostrar)
+      carregado.current = true
     } catch (e) {
       setErro((e as Error).message)
     }
@@ -64,11 +93,10 @@ function Painel() {
   // Uma peça de vidro que flutua: o conteúdo rola por baixo e aparece curvado nas bordas.
   const abas = (size: 'md' | 'lg', className = '') => (
     <GlassCard tint={0.72} blur={3} optics={VIDRO} className="rounded-full p-1">
+      <Janela volta impulso={posicao(tela)} />
       <GlassTabs aria-label="Seções" size={size} options={[...TELAS]} value={tela} onValueChange={ir} className={`bg-transparent! ${ROTULOS} ${className}`} highlightClassName="bg-[#d9d9d9] dark:bg-[#4a4a4a]" />
     </GlassCard>
   )
-  const conteudo = useRef<HTMLElement>(null)
-  useRevelar(conteudo, dados ? tela : null)
   const props = dados && { dados, recarregar, ir }
   return (
     <div>
@@ -77,7 +105,7 @@ function Painel() {
         <GlassButton size="lg" aria-label="Sair" className="w-12 !px-0" icon={<HugeiconsIcon icon={Logout01Icon} />} onClick={sair} />
       </header>
       <nav aria-label="Principal" className="fixed inset-x-0 top-4 z-30 mx-auto hidden w-fit md:block">{abas('md')}</nav>
-      <main ref={conteudo} className="mx-auto flex max-w-6xl flex-col gap-4 px-4 pt-4 pb-32 sm:px-6 md:pb-12">
+      <main className="mx-auto flex max-w-6xl flex-col gap-4 px-4 pt-4 pb-32 sm:px-6 md:pb-12">
         {erro && (
           <div role="alert" className="painel flex flex-wrap items-center justify-between gap-3">
             <p>{erro}</p>

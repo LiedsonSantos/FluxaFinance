@@ -277,7 +277,7 @@ class RegrasFinanceirasTests {
     void renomearNaoReescreveOHistorico() {
         var a = nova("Antigo");
         distribuir("10", item(a, "10"));
-        categorias.atualizarCategoria(a.getId(), "Novo", TipoCategoria.RESERVA, null);
+        categorias.atualizarCategoria(a.getId(), "Novo", TipoCategoria.RESERVA, null, null);
         var linha = linha(mesAtual(), a.getId());
         assertThat(linha.nome()).isEqualTo("Antigo");
         assertThat(linha.tipo()).isEqualTo(TipoCategoria.DESPESA);
@@ -300,6 +300,41 @@ class RegrasFinanceirasTests {
 
         distribuir("800", item(mercado, "800"));
         assertThat(planejamento.propor(rs("1200")).itens().getFirst().valorSugerido()).as("já destinado é descontado").isEqualByComparingTo("0");
+    }
+
+    private CategoriaPadrao fixa(String nome, String valor) {
+        return categorias.criarCategoria(nome, TipoCategoria.DESPESA, rs(valor), true, null, null, null);
+    }
+
+    @Test
+    void custoFixo_vemPrimeiroEEntraSoComOQueFalta() {
+        var mercado = nova("Mercado", TipoCategoria.DESPESA, "800");
+        var celular = fixa("Celular", "30");
+        var p = planejamento.propor(rs("500"));
+        assertThat(p.itens()).extracting(i -> i.categoriaId()).containsExactly(celular.getId(), mercado.getId());
+        assertThat(p.itens().getFirst().valorSugerido()).isEqualByComparingTo("30");
+        assertThat(p.itens().getFirst().justificativa()).contains("Custo fixo");
+        distribuir("10", item(celular, "10"));
+        assertThat(planejamento.propor(rs("500")).itens().getFirst().valorSugerido()).isEqualByComparingTo("20");
+    }
+
+    @Test
+    void custoFixo_podeSerEditadoEExigeDespesaComValor() {
+        var celular = fixa("Celular", "30");
+        Integer id = celular.getId();
+        assertThat(categorias.atualizarCategoria(id, "Celular", TipoCategoria.DESPESA, rs("35"), null).isCustoFixo()).as("sem informar, continua").isTrue();
+        assertThat(celular.getValorPlanejado()).isEqualByComparingTo("35");
+        assertThatThrownBy(() -> categorias.atualizarCategoria(id, "Celular", TipoCategoria.DESPESA, null, true)).isInstanceOf(BusinessRuleException.class);
+        assertThatThrownBy(() -> categorias.atualizarCategoria(id, "Celular", TipoCategoria.RESERVA, rs("35"), true)).isInstanceOf(BusinessRuleException.class);
+        assertThatThrownBy(() -> fixa("Internet", "0")).isInstanceOf(BusinessRuleException.class);
+        assertThat(categorias.atualizarCategoria(id, "Celular", TipoCategoria.DESPESA, rs("35"), false).isCustoFixo()).isFalse();
+    }
+
+    @Test
+    void custoFixo_naoRecebeConselhoDeReduzir() {
+        var aluguel = fixa("Aluguel", "900");
+        distribuir("1000", item(aluguel, "900"), item(nova("Lazer"), "100"));
+        assertThat(planejamento.recomendar()).extracting(x -> x.tipo()).doesNotContain("CATEGORIA_PESADA");
     }
 
     @Test

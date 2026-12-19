@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { api, TIPOS, type Categoria, type Tipo } from '../lib/api'
 import { daApi, paraApi, reais, type Centavos } from '../lib/dinheiro'
-import { Campo, CampoData, CampoDinheiro, Dialogo, Escolha } from '../ui'
+import { Abre, Campo, CampoData, CampoDinheiro, Chave, Dialogo, Escolha } from '../ui'
 
 const opcoes = (categorias: Categoria[]) => categorias.map((c) => ({ valor: String(c.id), nome: c.nome }))
 const centavos = (v: number | null | undefined) => (v ? daApi(v) : 0)
@@ -10,16 +10,18 @@ export function FormularioCategoria({ categoria: c, aoFechar, aoSalvar }: { cate
   const [nome, setNome] = useState(c?.nome ?? '')
   const [tipo, setTipo] = useState<Tipo>(c?.tipo ?? 'DESPESA')
   const [plano, setPlano] = useState<Centavos | null>(centavos(c?.valorPlanejado))
+  const [fixo, setFixo] = useState(c?.custoFixo ?? false)
   const [meta, setMeta] = useState<Centavos | null>(centavos(c?.valorMeta))
   const [prazo, setPrazo] = useState(c?.prazoMeta ?? '')
   const [guardado, setGuardado] = useState<Centavos | null>(0)
+  const custoFixo = fixo && tipo === 'DESPESA'
   const metaFixa = Boolean(c?.metaAtingidaEm)
   const mostraMeta = tipo !== 'DESPESA' || Boolean(c?.valorMeta)
   const metaObrigatoria = tipo === 'OBJETIVO' || Boolean(c?.valorMeta) || prazo !== ''
   const metaValida = !mostraMeta || (meta !== null && (!metaObrigatoria || meta > 0))
 
   const enviar = async () => {
-    const base = { nome, tipo, valorPlanejado: plano ? paraApi(plano) : null }
+    const base = { nome, tipo, valorPlanejado: plano ? paraApi(plano) : null, custoFixo }
     const novaMeta = mostraMeta && meta ? { valorMeta: paraApi(meta), prazoMeta: prazo || null } : null
     if (!c) return aoSalvar(await api<Categoria>('/categorias', 'POST', { ...base, ...novaMeta, valorJaAcumulado: guardado ? paraApi(guardado) : null }))
     const metaMudou = meta !== centavos(c.valorMeta) || prazo !== (c.prazoMeta ?? '')
@@ -29,16 +31,20 @@ export function FormularioCategoria({ categoria: c, aoFechar, aoSalvar }: { cate
   }
 
   return (
-    <Dialogo titulo={c ? 'Editar categoria' : 'Nova categoria'} acao={c ? 'Salvar' : 'Criar'} pode={nome.trim() !== '' && plano !== null && guardado !== null && metaValida} aoFechar={aoFechar} aoEnviar={enviar}>
+    <Dialogo titulo={c ? 'Editar categoria' : 'Nova categoria'} acao={c ? 'Salvar' : 'Criar'} pode={nome.trim() !== '' && plano !== null && (!custoFixo || plano > 0) && guardado !== null && metaValida} aoFechar={aoFechar} aoEnviar={enviar}>
       <Campo rotulo="Nome" value={nome} aoMudar={setNome} maxLength={80} required autoFocus />
       <Escolha rotulo="Tipo" valor={tipo} aoMudar={(v) => setTipo(v as Tipo)} opcoes={TIPOS} />
-      <CampoDinheiro rotulo="Plano por mês (opcional)" valor={plano} aoMudar={setPlano} dica="Usado nas sugestões e para comparar com o que foi destinado." />
-      {mostraMeta && (
-        <>
+      <Abre aberto={tipo === 'DESPESA'}><Chave rotulo="Custo fixo" ligada={fixo} aoMudar={setFixo} /></Abre>
+      <CampoDinheiro
+        rotulo={custoFixo ? 'Valor por mês' : 'Plano por mês (opcional)'} valor={plano} aoMudar={setPlano}
+        dica={custoFixo ? 'Já entra em cada nova distribuição. Se o valor mudar, é só editar aqui.' : 'Usado nas sugestões e para comparar com o que foi destinado.'}
+      />
+      <Abre aberto={mostraMeta}>
+        <div className="flex flex-col gap-4">
           <CampoDinheiro rotulo={metaObrigatoria ? 'Meta' : 'Meta (opcional)'} valor={meta} aoMudar={setMeta} disabled={metaFixa} dica={metaFixa ? 'A meta já foi alcançada e não muda mais.' : undefined} />
           <CampoData rotulo="Definir um prazo" valor={prazo} aoMudar={setPrazo} disabled={metaFixa} />
-        </>
-      )}
+        </div>
+      </Abre>
       {!c && <CampoDinheiro rotulo="Já tem guardado (opcional)" valor={guardado} aoMudar={setGuardado} />}
     </Dialogo>
   )
@@ -54,7 +60,8 @@ export function FormularioMovimento({ acao, categoria: c, outras, aoFechar, aoSa
   acao: keyof typeof MOVIMENTOS; categoria: Categoria; outras: Categoria[]; aoFechar: () => void; aoSalvar: (mensagem: string, descricao: string) => Promise<void>
 }) {
   const textos = MOVIMENTOS[acao]
-  const [valor, setValor] = useState<Centavos | null>(0)
+  // O gasto de um custo fixo costuma ser o próprio valor dele.
+  const [valor, setValor] = useState<Centavos | null>(acao === 'retirar' && c.custoFixo ? Math.min(centavos(c.valorPlanejado), daApi(c.saldoCofre)) : 0)
   const [descricao, setDescricao] = useState('')
   const [destino, setDestino] = useState('')
   const saldo = daApi(c.saldoCofre)
