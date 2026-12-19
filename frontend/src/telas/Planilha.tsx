@@ -9,6 +9,9 @@ import { api, faltaDosFixos, nomeMes, type Distribuicao, type Proposta } from '.
 import { daApi, paraApi, porcento, reais, type Centavos } from '../lib/dinheiro'
 import { CampoDinheiro, EntradaDinheiro, Marca, NEUTRO, PRINCIPAL, SECUNDARIO, TituloTela, Vazio } from '../ui'
 
+/** Quanto tempo o botão fica em "Salvo" antes de voltar ao normal. */
+const SALVO = 1800
+
 /** Centavos por categoria; null marca um texto que não é um valor válido. */
 type Valores = Record<number, Centavos | null>
 
@@ -20,6 +23,8 @@ export function Planilha({ dados, recarregar, ir }: TelaProps) {
   const [valores, setValores] = useState<Valores>({})
   const [sugestao, setSugestao] = useState<{ proposta: Proposta; antes: Valores } | null>(null)
   const [erro, setErro] = useState('')
+  // Salvar esvazia a planilha, e um botão desabilitado não mostra o efeito de sucesso: ele só desabilita depois.
+  const [salvando, setSalvando] = useState(false)
 
   const carregarOperacoes = useCallback(
     () => api<Distribuicao[]>(`/distribuicoes?mes=${mes}`).then(setOperacoes, (e: Error) => setErro(e.message)),
@@ -79,6 +84,16 @@ export function Planilha({ dados, recarregar, ir }: TelaProps) {
   }
   const confirmar = async () => {
     setErro('')
+    setSalvando(true)
+    try {
+      await salvar()
+      setTimeout(() => setSalvando(false), SALVO)
+    } catch (e) {
+      setSalvando(false)
+      throw e
+    }
+  }
+  const salvar = async () => {
     const corpo = {
       valorDisponivel: paraApi(disponivel!),
       itens: linhas.filter((l) => valorDe(l.id)).map((l) => ({ categoriaId: l.id, valorAtribuido: paraApi(valorDe(l.id)!) })),
@@ -158,7 +173,7 @@ export function Planilha({ dados, recarregar, ir }: TelaProps) {
               <div className="flex flex-wrap gap-3">
                 {editando && <GlassButton size="lg" material="tinted" className={NEUTRO} onClick={limpar}>Descartar edição</GlassButton>}
                 <GlassActionButton
-                  size="lg" material="tinted" className={PRINCIPAL} disabled={invalido || total === 0 || resto < 0} resetAfter={1800}
+                  size="lg" material="tinted" className={PRINCIPAL} disabled={!salvando && (invalido || total === 0 || resto < 0)} resetAfter={SALVO}
                   pendingLabel="Salvando" successLabel="Salvo" onAction={confirmar} onActionError={(e) => setErro((e as Error).message)}
                 >
                   {editando ? 'Salvar alterações' : 'Confirmar'}
