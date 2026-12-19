@@ -1,0 +1,29 @@
+/** Na interface, dinheiro é sempre um inteiro de centavos: nada de somar decimais em ponto flutuante. */
+export type Centavos = number
+
+const formato = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' })
+const semSimbolo = new Intl.NumberFormat('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+
+export const daApi = (valor: number | string): Centavos => Math.round(Number(valor) * 100)
+export const paraApi = (c: Centavos) => (c / 100).toFixed(2)
+export const reais = (c: Centavos) => formato.format(c / 100)
+export const paraCampo = (c: Centavos) => semSimbolo.format(c / 100)
+export const porcento = (parte: number, total: number) =>
+  `${(total ? (parte / total) * 100 : 0).toLocaleString('pt-BR', { maximumFractionDigits: 1 })}%`
+
+/** Quanto o vaso do cofre está cheio, de 0 a 1: em relação à meta ou, sem meta ou além dela, ao maior saldo que já teve. */
+export const nivelDoCofre = (saldo: Centavos, meta: Centavos | null, maiorSaldo: Centavos) =>
+  saldo <= 0 ? 0 : saldo / Math.max(saldo, maiorSaldo, meta ?? 0)
+
+/** Lê "1.234,56", "1234,5", "1234.56" e "R$ 10". Devolve null quando não é um valor válido. */
+export function lerDinheiro(texto: string): Centavos | null {
+  let t = texto.replace(/R\$|\s/g, '')
+  if (t === '') return 0
+  if (t.includes(',')) {
+    if (!/^(\d+|\d{1,3}(\.\d{3})+),\d{0,2}$/.test(t)) return null
+    t = t.replace(/\./g, '').replace(',', '.')
+  } else if (/^\d{1,3}(\.\d{3})+$/.test(t)) t = t.replace(/\./g, '')
+  if (!/^\d{1,12}(\.\d{0,2})?$/.test(t)) return null
+  const [inteiro, decimal = ''] = t.split('.')
+  return Number(inteiro) * 100 + Number(decimal.padEnd(2, '0'))
+}

@@ -1,0 +1,339 @@
+package FluxaFinance.br.com.fluxaFinance;
+
+import FluxaFinance.br.com.fluxaFinance.categoria.domain.CategoriaPadrao;
+import FluxaFinance.br.com.fluxaFinance.categoria.enums.TipoCategoria;
+import FluxaFinance.br.com.fluxaFinance.categoria.repository.CategoriaPadraoRepository;
+import FluxaFinance.br.com.fluxaFinance.categoria.service.CategoriaService;
+import FluxaFinance.br.com.fluxaFinance.categoria.service.HistoricoCategoriaService;
+import FluxaFinance.br.com.fluxaFinance.cofre.enums.OrigemMovimentacao;
+import FluxaFinance.br.com.fluxaFinance.cofre.enums.TipoMovimentacao;
+import FluxaFinance.br.com.fluxaFinance.cofre.service.CofreService;
+import FluxaFinance.br.com.fluxaFinance.cofre.service.MovimentacaoCofreService;
+import FluxaFinance.br.com.fluxaFinance.distribuicao.domain.Distribuicao;
+import FluxaFinance.br.com.fluxaFinance.distribuicao.domain.ItemDistribuicao;
+import FluxaFinance.br.com.fluxaFinance.distribuicao.repository.DistribuicaoRepository;
+import FluxaFinance.br.com.fluxaFinance.distribuicao.service.DistribuicaoService;
+import FluxaFinance.br.com.fluxaFinance.exceptions.BusinessRuleException;
+import FluxaFinance.br.com.fluxaFinance.exceptions.ResourceNotFoundException;
+import FluxaFinance.br.com.fluxaFinance.mes.service.ConsolidacaoService;
+import FluxaFinance.br.com.fluxaFinance.mes.service.ResumoMes;
+import FluxaFinance.br.com.fluxaFinance.planejamento.service.PlanejamentoService;
+import jakarta.persistence.EntityManager;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.YearMonth;
+import java.util.List;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+/** Cada teste roda numa transação desfeita no fim, com o banco em memória. */
+@SpringBootTest
+@Transactional
+class RegrasFinanceirasTests {
+    @Autowired CategoriaService categorias;
+    @Autowired CategoriaPadraoRepository categoriaRepository;
+    @Autowired HistoricoCategoriaService historico;
+    @Autowired CofreService cofres;
+    @Autowired MovimentacaoCofreService movimentacoes;
+    @Autowired DistribuicaoService distribuicoes;
+    @Autowired DistribuicaoRepository distribuicaoRepository;
+    @Autowired ConsolidacaoService consolidacao;
+    @Autowired PlanejamentoService planejamento;
+    @Autowired EntityManager em;
+
+    private static BigDecimal rs(String v) { return new BigDecimal(v); }
+    private CategoriaPadrao nova(String nome) { return nova(nome, TipoCategoria.DESPESA, null); }
+    private CategoriaPadrao nova(String nome, TipoCategoria tipo, String planejado) {
+        return categorias.criarCategoria(nome, tipo, planejado == null ? null : rs(planejado));
+    }
+    private BigDecimal saldo(CategoriaPadrao c) { return cofres.consultarSaldo(c.getCofre().getId()); }
+    private static ItemDistribuicao item(CategoriaPadrao c, String valor) {
+        ItemDistribuicao i = new ItemDistribuicao();
+        i.setCategoriaId(c.getId());
+        i.setValorAtribuido(rs(valor));
+        return i;
+    }
+    private Distribuicao distribuir(String valor, ItemDistribuicao... itens) {
+        Distribuicao d = new Distribuicao();
+        d.setValorDisponivel(rs(valor));
+        return distribuicoes.confirmarDistribuicao(d, List.of(itens));
+    }
+    private Distribuicao distribuirMesPassado(String valor, ItemDistribuicao... itens) {
+        Distribuicao d = distribuir(valor, itens);
+        d.setDistribuidoEm(YearMonth.now().minusMonths(1).atDay(1).atTime(12, 0));
+        return distribuicaoRepository.save(d);
+    }
+    private BigDecimal maiorSaldo(CategoriaPadrao c) {
+        em.flush();
+        return movimentacoes.maioresSaldos(List.of(c.getCofre().getId())).get(c.getCofre().getId());
+    }
+
+    @Test
+    void maiorSaldoContinuaDepoisDaRetiradaERecomecaQuandoOCofreEsvazia() {
+        CategoriaPadrao c = nova("Mercado");
+        Integer cofre = c.getCofre().getId();
+        movimentacoes.registrarEntrada(cofre, rs("1000"), "Depósito");
+        movimentacoes.registrarRetirada(cofre, rs("700"), "Compra");
+        assertThat(saldo(c)).isEqualByComparingTo("300");
+        assertThat(maiorSaldo(c)).isEqualByComparingTo("1000");
+        movimentacoes.registrarRetirada(cofre, rs("300"), "Compra");
+        assertThat(maiorSaldo(c)).isEqualByComparingTo("0");
+        movimentacoes.registrarEntrada(cofre, rs("50"), "Depósito");
+        assertThat(maiorSaldo(c)).isEqualByComparingTo("50");
+    }
+
+    @Test
+    void desfazerDistribuicaoNaoContaComoGastoNoMaiorSaldo() {
+        CategoriaPadrao c = nova("Mercado");
+        distribuir("100", item(c, "100"));
+        Distribuicao errada = distribuir("900", item(c, "900"));
+        distribuicoes.cancelarDistribuicao(errada.getId());
+        assertThat(maiorSaldo(c)).isEqualByComparingTo("100");
+    }
+
+    private ResumoMes mesAtual() { return consolidacao.consolidar(YearMonth.now()); }
+    private static ResumoMes.CategoriaNoMes linha(ResumoMes mes, Integer categoriaId) {
+        return mes.categorias().stream().filter(x -> categoriaId.equals(x.categoriaId())).findFirst().orElseThrow();
+    }
+
+    @Test
+    void exemploDoPrd_retiradaNaoReduzOTotalDoMes() {
+        var alimentacao = nova("Alimentação");
+        distribuir("200", item(alimentacao, "200"));
+        distribuir("150", item(alimentacao, "100"));
+        movimentacoes.registrarRetirada(alimentacao.getCofre().getId(), rs("80"), "Mercado");
+
+        ResumoMes mes = mesAtual();
+        assertThat(linha(mes, alimentacao.getId()).destinado()).isEqualByComparingTo("300");
+        assertThat(linha(mes, alimentacao.getId()).retirado()).isEqualByComparingTo("80");
+        assertThat(mes.naoAlocado()).isEqualByComparingTo("50");
+        assertThat(mes.operacoes()).isEqualTo(2);
+        assertThat(saldo(alimentacao)).isEqualByComparingTo("220");
+    }
+
+    @Test
+    void viradaDoMes_zeraOControleMasNaoOCofre() {
+        var lazer = nova("Lazer");
+        distribuirMesPassado("300", item(lazer, "300"));
+        List<ResumoMes> meses = consolidacao.ultimosMeses(2);
+        assertThat(meses.get(0).totalDistribuido()).isEqualByComparingTo("300");
+        assertThat(meses.get(1).totalDistribuido()).isEqualByComparingTo("0");
+        assertThat(saldo(lazer)).isEqualByComparingTo("300");
+    }
+
+    @Test
+    void distribuicaoAcimaDoDisponivelENegada() {
+        var a = nova("A");
+        assertThatThrownBy(() -> distribuir("100", item(a, "60"), item(a, "40.01"))).isInstanceOf(BusinessRuleException.class);
+        assertThatThrownBy(() -> distribuir("100", item(a, "0"))).isInstanceOf(BusinessRuleException.class);
+        assertThatThrownBy(() -> distribuir("100", item(a, "1.001"))).isInstanceOf(BusinessRuleException.class);
+        assertThat(distribuir("100", item(a, "60"), item(a, "40")).getId()).isNotNull();
+    }
+
+    @Test
+    void retiradaNuncaDeixaOCofreNegativo() {
+        var a = nova("A");
+        distribuir("10", item(a, "10"));
+        assertThatThrownBy(() -> movimentacoes.registrarRetirada(a.getCofre().getId(), rs("10.01"), null)).isInstanceOf(BusinessRuleException.class);
+        assertThat(saldo(a)).isEqualByComparingTo("10");
+    }
+
+    @Test
+    void editar_levaSoADiferencaAosCofresEGuardaAVersao() {
+        var a = nova("A");
+        var b = nova("B");
+        var c = nova("C");
+        var d = distribuir("500", item(a, "200"), item(b, "100"));
+        distribuicoes.editarDistribuicao(d.getId(), rs("600"), List.of(item(a, "150"), item(c, "250")));
+
+        assertThat(saldo(a)).isEqualByComparingTo("150");
+        assertThat(saldo(b)).isEqualByComparingTo("0");
+        assertThat(saldo(c)).isEqualByComparingTo("250");
+        ResumoMes mes = mesAtual();
+        assertThat(mes.totalDistribuido()).isEqualByComparingTo("400");
+        assertThat(mes.totalRetirado()).as("ajuste não é gasto").isEqualByComparingTo("0");
+        var versoes = distribuicoes.listarVersoes(d.getId());
+        assertThat(versoes).hasSize(1);
+        assertThat(versoes.getFirst().getValorDisponivel()).isEqualByComparingTo("500");
+        assertThat(versoes.getFirst().getItens()).hasSize(2);
+    }
+
+    @Test
+    void editar_semMudancaNaoMovimentaOCofre() {
+        var a = nova("A");
+        var d = distribuir("100", item(a, "60"));
+        distribuicoes.editarDistribuicao(d.getId(), rs("120"), List.of(item(a, "60.00")));
+        assertThat(movimentacoes.listarMovimentacoes(a.getCofre().getId())).hasSize(1);
+    }
+
+    @Test
+    void alteracaoEBloqueadaSeODinheiroJaSaiu() {
+        var a = nova("A");
+        var d = distribuir("100", item(a, "100"));
+        movimentacoes.registrarRetirada(a.getCofre().getId(), rs("80"), null);
+        assertThatThrownBy(() -> distribuicoes.editarDistribuicao(d.getId(), rs("100"), List.of(item(a, "50")))).isInstanceOf(BusinessRuleException.class);
+        assertThatThrownBy(() -> distribuicoes.cancelarDistribuicao(d.getId())).isInstanceOf(BusinessRuleException.class);
+    }
+
+    @Test
+    void mesAnteriorNaoPodeSerAlterado() {
+        var a = nova("A");
+        var d = distribuirMesPassado("100", item(a, "100"));
+        assertThatThrownBy(() -> distribuicoes.editarDistribuicao(d.getId(), rs("100"), List.of(item(a, "50")))).isInstanceOf(BusinessRuleException.class);
+        assertThatThrownBy(() -> distribuicoes.cancelarDistribuicao(d.getId())).isInstanceOf(BusinessRuleException.class);
+    }
+
+    @Test
+    void cancelar_desfazOCofreESaiDosTotais() {
+        var a = nova("A");
+        var d = distribuir("100", item(a, "100"));
+        distribuicoes.cancelarDistribuicao(d.getId());
+        assertThat(saldo(a)).isEqualByComparingTo("0");
+        assertThat(mesAtual().totalDistribuido()).isEqualByComparingTo("0");
+        assertThat(distribuicoes.buscarDistribuicaoPorId(d.getId()).getCanceladaEm()).isNotNull();
+        assertThatThrownBy(() -> distribuicoes.cancelarDistribuicao(d.getId())).isInstanceOf(BusinessRuleException.class);
+    }
+
+    @Test
+    void ajusteReabreAMetaENuncaAConclui() {
+        var viagem = nova("Viagem", TipoCategoria.OBJETIVO, null);
+        categorias.definirMeta(viagem.getId(), rs("100"));
+        var d = distribuir("100", item(viagem, "100"));
+        assertThat(viagem.getMetaAtingidaEm()).isNotNull();
+        distribuicoes.cancelarDistribuicao(d.getId());
+        assertThat(viagem.getMetaAtingidaEm()).isNull();
+        assertThat(viagem.getMetaConcluidaEm()).isNull();
+    }
+
+    @Test
+    void cicloDaMeta_atingeConcluiESaiAposUmMes() {
+        var viagem = nova("Viagem", TipoCategoria.OBJETIVO, null);
+        Integer id = viagem.getId(), cofreId = viagem.getCofre().getId();
+        categorias.definirMeta(id, rs("2000"));
+        distribuir("1999.99", item(viagem, "1999.99"));
+        assertThat(viagem.getMetaAtingidaEm()).isNull();
+        distribuir("0.01", item(viagem, "0.01"));
+        assertThat(viagem.getMetaAtingidaEm()).isNotNull();
+        assertThat(movimentacoes.zerarCofre(cofreId, null).getTipo()).isEqualTo(TipoMovimentacao.RETIRADA);
+        assertThat(viagem.getMetaConcluidaEm()).isNotNull();
+        assertThatThrownBy(() -> distribuir("10", item(viagem, "10"))).isInstanceOf(BusinessRuleException.class);
+
+        assertThat(categorias.excluirCategoriasConcluidasVencidas()).as("ainda no prazo").isZero();
+        viagem.setMetaConcluidaEm(LocalDateTime.now().minusMonths(1).minusMinutes(1));
+        var cofre = cofres.buscarCofrePorId(cofreId);
+        cofre.setSaldoAtual(rs("0.01"));
+        assertThat(categorias.excluirCategoriasConcluidasVencidas()).as("cofre com saldo bloqueia").isZero();
+        cofre.setSaldoAtual(BigDecimal.ZERO);
+        assertThat(categorias.excluirCategoriasConcluidasVencidas()).isEqualTo(1);
+        em.flush();
+        em.clear();
+        assertThat(categoriaRepository.findById(id)).isEmpty();
+        assertThat(historico.listarHistorico().getFirst().getNome()).isEqualTo("Viagem");
+        assertThat(movimentacoes.listarMovimentacoes(cofreId)).hasSize(3);
+        assertThat(linha(mesAtual(), id).destinado()).isEqualByComparingTo("2000");
+    }
+
+    @Test
+    void excluirComSaldo_exigeDestinoETransfereTudo() {
+        var a = nova("A");
+        var b = nova("B");
+        var d = distribuir("100", item(a, "100"));
+        assertThatThrownBy(() -> categorias.excluirCategoria(a.getId())).isInstanceOf(BusinessRuleException.class);
+        assertThatThrownBy(() -> categorias.excluirCategoria(a.getId(), a.getId())).isInstanceOf(BusinessRuleException.class);
+        categorias.excluirCategoria(a.getId(), b.getId());
+        em.flush();
+        assertThat(saldo(b)).isEqualByComparingTo("100");
+        assertThat(movimentacoes.listarMovimentacoes(b.getCofre().getId()).getFirst().getOrigem()).isEqualTo(OrigemMovimentacao.TRANSFERENCIA);
+        assertThatThrownBy(() -> categorias.buscarCategoriaPorId(a.getId())).isInstanceOf(ResourceNotFoundException.class);
+        // O valor da categoria excluída é preservado, mas as outras ainda podem mudar.
+        assertThatThrownBy(() -> distribuicoes.cancelarDistribuicao(d.getId())).isInstanceOf(BusinessRuleException.class);
+        distribuicoes.editarDistribuicao(d.getId(), rs("120"), List.of(item(a, "100"), item(b, "20")));
+        assertThat(saldo(b)).isEqualByComparingTo("120");
+    }
+
+    @Test
+    void acumuladoFechaComOSaldoSemContarTransferenciaDuasVezes() {
+        var a = nova("A");
+        var b = nova("B");
+        var d = distribuir("300", item(a, "300"));
+        movimentacoes.registrarEntrada(b.getCofre().getId(), rs("50"), "Já tinha");
+        movimentacoes.transferirSaldo(a.getCofre().getId(), b.getCofre().getId(), rs("120"), null);
+        movimentacoes.registrarRetirada(b.getCofre().getId(), rs("30.10"), null);
+        distribuicoes.editarDistribuicao(d.getId(), rs("300"), List.of(item(a, "250")));
+        var t = consolidacao.acumulado();
+        assertThat(t.totalDistribuido()).isEqualByComparingTo("250");
+        assertThat(t.saldoCofres()).isEqualByComparingTo("269.90");
+        assertThat(t.totalDistribuido().add(t.entradasManuais()).subtract(t.totalRetirado())).isEqualByComparingTo(t.saldoCofres());
+    }
+
+    @Test
+    void renomearNaoReescreveOHistorico() {
+        var a = nova("Antigo");
+        distribuir("10", item(a, "10"));
+        categorias.atualizarCategoria(a.getId(), "Novo", TipoCategoria.RESERVA, null);
+        var linha = linha(mesAtual(), a.getId());
+        assertThat(linha.nome()).isEqualTo("Antigo");
+        assertThat(linha.tipo()).isEqualTo(TipoCategoria.DESPESA);
+    }
+
+    @Test
+    void proposta_respeitaPrioridadeELimiteSemGravarNada() {
+        var reserva = nova("Reserva", TipoCategoria.RESERVA, "500");
+        var mercado = nova("Mercado", TipoCategoria.DESPESA, "800");
+        var viagem = categorias.criarCategoria("Viagem", TipoCategoria.OBJETIVO, null, rs("1000"),
+                YearMonth.now().plusMonths(2).atEndOfMonth(), rs("100"));
+        var p = planejamento.propor(rs("1200"));
+        assertThat(p.itens()).extracting(i -> i.categoriaId()).containsExactly(mercado.getId(), viagem.getId(), reserva.getId());
+        assertThat(p.itens().get(0).valorSugerido()).isEqualByComparingTo("800");
+        assertThat(p.itens().get(1).valorSugerido()).as("900 em 3 meses").isEqualByComparingTo("300");
+        assertThat(p.itens().get(2).valorSugerido()).isEqualByComparingTo("100");
+        assertThat(p.saldoRestante()).isEqualByComparingTo("0");
+        assertThat(p.itens()).allSatisfy(i -> assertThat(i.justificativa()).isNotBlank());
+        assertThat(saldo(mercado)).isEqualByComparingTo("0");
+
+        distribuir("800", item(mercado, "800"));
+        assertThat(planejamento.propor(rs("1200")).itens().getFirst().valorSugerido()).as("já destinado é descontado").isEqualByComparingTo("0");
+    }
+
+    @Test
+    void projecao_calculaSemRendimento() {
+        var viagem = categorias.criarCategoria("Viagem", TipoCategoria.OBJETIVO, rs("100"), rs("1000"), null, rs("250"));
+        var p = planejamento.projetar(viagem.getId(), rs("250"), 12);
+        assertThat(p.pontos()).hasSize(13);
+        assertThat(p.pontos().getLast().saldoAtual()).isEqualByComparingTo("1450");
+        assertThat(p.metaAtingidaAtual()).isEqualTo(YearMonth.now().plusMonths(8).toString());
+        assertThat(p.metaAtingidaSimulada()).isEqualTo(YearMonth.now().plusMonths(3).toString());
+        assertThat(planejamento.projetar(viagem.getId(), BigDecimal.ZERO, 1).metaAtingidaSimulada()).isNull();
+    }
+
+    @Test
+    void recomendacoes_explicamOsDados() {
+        var mercado = nova("Mercado");
+        var lazer = nova("Lazer");
+        categorias.criarCategoria("Viagem", TipoCategoria.OBJETIVO, rs("10"), rs("1000"), LocalDate.now().plusMonths(1), null);
+        distribuirMesPassado("100", item(mercado, "100"));
+        distribuir("200", item(mercado, "120"), item(lazer, "30"));
+        var r = planejamento.recomendar();
+        assertThat(r).extracting(x -> x.tipo()).containsExactlyInAnyOrder("META_APERTADA", "DESPESA_CRESCEU", "CATEGORIA_PESADA", "VALOR_LIVRE");
+        assertThat(r).allSatisfy(x -> {
+            assertThat(x.justificativa()).isNotBlank();
+            assertThat(x.dados()).isNotEmpty();
+        });
+    }
+
+    @Test
+    void semDados_nadaQuebra() {
+        assertThat(consolidacao.ultimosMeses(6)).hasSize(6);
+        assertThatThrownBy(() -> consolidacao.ultimosMeses(0)).isInstanceOf(BusinessRuleException.class);
+        assertThatThrownBy(() -> consolidacao.ultimosMeses(37)).isInstanceOf(BusinessRuleException.class);
+        assertThat(planejamento.recomendar()).isEmpty();
+        assertThat(planejamento.propor(rs("10")).saldoRestante()).isEqualByComparingTo("10");
+    }
+}
