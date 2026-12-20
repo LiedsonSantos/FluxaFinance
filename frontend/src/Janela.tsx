@@ -26,7 +26,7 @@ class Mola {
  * Com `volta`, a peça tem lugar fixo na página (um cartão, a barra de abas): puxada com o mouse, estica como presa
  * por um elástico e balança de volta. Mudar `impulso` dá nela um empurrão para o lado em que o número andou.
  *
- * Com `firme`, para peças grandes cheias de controles: o mouse que passa não a balança, ela inclina e estica bem menos e volta mais depressa.
+ * Com `firme`, para peças grandes cheias de controles: o mouse que passa a balança só um pouco, e ela inclina e estica bem menos e volta mais depressa.
  */
 export function Janela({ volta = false, impulso, firme = false }: { volta?: boolean; impulso?: number; firme?: boolean }) {
   const alca = useRef<HTMLSpanElement>(null)
@@ -88,7 +88,7 @@ export function Janela({ volta = false, impulso, firme = false }: { volta?: bool
       return v - fora + (fora * 60) / (60 + Math.abs(fora))
     }
     /** Preso por um elástico: anda quase junto no começo e nunca passa de 160 px. */
-    const alcance = firme ? 50 : 160
+    const alcance = firme ? 70 : 160
     const estica = (v: number) => (v * alcance) / (alcance + Math.abs(v))
     const deslizar = (m: Mola, [a, b]: [number, number], dt: number, bater: (forca: number) => void) => {
       m.vel *= Math.exp(-5 * dt)
@@ -121,7 +121,7 @@ export function Janela({ volta = false, impulso, firme = false }: { volta?: bool
         }
         // Inclina-se na direção em que vai, e pende do ponto em que foi pega.
         const inclina = !calma && (mao || solta)
-        const [c, freio, max] = firme ? [24, 400, 1.5] : volta ? [13, 140, 6] : [18, 300, 4]
+        const [c, freio, max] = firme ? [20, 320, 2.5] : volta ? [13, 140, 6] : [18, 300, 4]
         ry.puxar(inclina ? entre(x.vel / freio, -max, max) * leve : 0, 170, c, dt)
         rx.puxar(inclina ? entre(-y.vel / freio, -max, max) * leve : 0, 170, c, dt)
         rz.puxar(inclina && mao ? entre((x.vel / 900) * mao.altura, -1.5, 1.5) * leve : 0, 170, c, dt)
@@ -156,10 +156,11 @@ export function Janela({ volta = false, impulso, firme = false }: { volta?: bool
         casa.x = volta ? estica(e.clientX - mao.dx) : elastico(e.clientX - mao.dx, borda.x)
         casa.y = volta ? estica(e.clientY - mao.dy) : elastico(e.clientY - mao.dy, borda.y)
         acordar()
-      } else if (!mao && !calma && !firme && e.pointerType === 'mouse' && !e.buttons && janela.contains(e.target as Node) && !(e.target as Element).closest('form') && !ocupada()) {
+      } else if (!mao && !calma && e.pointerType === 'mouse' && !e.buttons && janela.contains(e.target as Node) && !(e.target as Element).closest('form') && !ocupada()) {
         // O mouse esbarra no vidro: o empurrão é proporcional à velocidade da mão.
-        ry.vel = entre(ry.vel + entre(e.movementX, -40, 40) * 0.2 * leve, -16, 16)
-        rx.vel = entre(rx.vel - entre(e.movementY, -40, 40) * 0.2 * leve, -16, 16)
+        const [forca, teto] = firme ? [0.06, 5] : [0.2, 16]
+        ry.vel = entre(ry.vel + entre(e.movementX, -40, 40) * forca * leve, -teto, teto)
+        rx.vel = entre(rx.vel - entre(e.movementY, -40, 40) * forca * leve, -teto, teto)
         acordar()
       }
     }

@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { GlassButton, GlassCard, GlassCounter, GlassTabs } from '@/components/liquid-glass'
+import { GlassButton, GlassCounter, GlassTabs } from '@/components/liquid-glass'
 import { RangeSlider } from '@/components/liquid-glass/controls/RangeSlider'
 import type { TelaProps } from '../App'
 import { GraficoSobra } from '../graficos'
@@ -8,7 +8,7 @@ import { api, TIPOS } from '../lib/api'
 import { avisar } from '../lib/avisos'
 import { daApi, paraApi, reais } from '../lib/dinheiro'
 import { entradaMedia, itensDoPlano, previsao, soma, tetoDoPlano, type Item, type Rascunho } from '../lib/plano'
-import { ESCURO, Marca, PRINCIPAL, ROTULOS, SECUNDARIO, Vazio, VIDRO } from '../ui'
+import { ESCURO, Marca, PRINCIPAL, ROTULOS, SECUNDARIO, Vazio } from '../ui'
 
 const PERIODOS = [{ value: '6', label: '6 meses' }, { value: '12', label: '1 ano' }, { value: '36', label: '3 anos' }]
 
@@ -74,7 +74,8 @@ export function Plano({ dados, recarregar }: Pick<TelaProps, 'dados' | 'recarreg
   // Em tela larga, o resumo e o gráfico ficam presos à esquerda enquanto a lista de categorias rola à direita: ajusta-se olhando o gráfico.
   // Em tela estreita, uma faixa presa no alto da lista mostra a sobra enquanto se rola.
   return (
-    <GlassCard tint={0.5} blur={5} optics={VIDRO} className="acompanha rounded-[40px] p-7 sm:p-10"><Janela volta firme />
+    // O mesmo painel das outras abas (Histórico): fundo mais cheio, que deixa o gráfico e os números nítidos.
+    <section className="painel acompanha sm:p-8!"><Janela volta firme />
       <div className="grid grid-cols-1 items-start gap-x-12 gap-y-8 lg:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)]">
         <div className="flex min-w-0 flex-col gap-6 lg:sticky lg:top-24">
           {entra > 0 ? (
@@ -121,6 +122,6 @@ export function Plano({ dados, recarregar }: Pick<TelaProps, 'dados' | 'recarreg
           {botoes && <div className="sticky bottom-4 z-10 lg:hidden">{botoes}</div>}
         </div>
       </div>
-    </GlassCard>
+    </section>
   )
 }
