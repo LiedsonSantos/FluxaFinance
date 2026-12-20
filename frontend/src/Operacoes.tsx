@@ -54,7 +54,7 @@ export function Operacoes({ operacoes, aoEditar, aoMudar }: Props) {
       {cancelando && (
         <Dialogo
           titulo={`Desfazer a distribuição de ${reais(daApi(cancelando.totalDistribuido))}?`}
-          descricao="O valor sai dos cofres e dos totais do mês. O registro continua no histórico, como cancelado."
+          descricao="O valor sai dos cofres e do total do mês."
           acao="Desfazer"
           deslize="Deslize para desfazer"
           aoFechar={() => setCancelando(null)}

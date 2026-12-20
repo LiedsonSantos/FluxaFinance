@@ -37,11 +37,10 @@ export function FormularioCategoria({ categoria: c, aoFechar, aoSalvar }: { cate
       <Abre aberto={tipo === 'DESPESA'}><Chave rotulo="Custo fixo" ligada={fixo} aoMudar={setFixo} /></Abre>
       <CampoDinheiro
         rotulo={custoFixo ? 'Valor por mês' : 'Plano por mês (opcional)'} valor={plano} aoMudar={setPlano}
-        dica={custoFixo ? 'Já entra em cada nova distribuição. Se o valor mudar, é só editar aqui.' : 'Usado nas sugestões e para comparar com o que foi destinado.'}
       />
       <Abre aberto={mostraMeta}>
         <div className="flex flex-col gap-4">
-          <CampoDinheiro rotulo={metaObrigatoria ? 'Meta' : 'Meta (opcional)'} valor={meta} aoMudar={setMeta} disabled={metaFixa} dica={metaFixa ? 'A meta já foi alcançada e não muda mais.' : undefined} />
+          <CampoDinheiro rotulo={metaObrigatoria ? 'Meta' : 'Meta (opcional)'} valor={meta} aoMudar={setMeta} disabled={metaFixa} dica={metaFixa ? 'Meta já alcançada.' : undefined} />
           <CampoData rotulo="Definir um prazo" valor={prazo} aoMudar={setPrazo} disabled={metaFixa} />
         </div>
       </Abre>
@@ -52,7 +51,6 @@ export function FormularioCategoria({ categoria: c, aoFechar, aoSalvar }: { cate
 
 const MOVIMENTOS = {
   retirar: { titulo: 'Registrar gasto', acao: 'Registrar', feito: 'Gasto registrado' },
-  guardar: { titulo: 'Guardar no cofre', acao: 'Guardar', feito: 'Valor guardado' },
   transferir: { titulo: 'Transferir para outro cofre', acao: 'Transferir', feito: 'Transferência concluída' },
 }
 
@@ -65,21 +63,21 @@ export function FormularioMovimento({ acao, categoria: c, outras, aoFechar, aoSa
   const [descricao, setDescricao] = useState('')
   const [destino, setDestino] = useState('')
   const saldo = daApi(c.saldoCofre)
-  const passou = acao !== 'guardar' && (valor ?? 0) > saldo
+  const passou = (valor ?? 0) > saldo
 
   const enviar = async () => {
     const corpo = { valor: paraApi(valor!), descricao: descricao.trim() || null }
     if (acao === 'transferir') {
       const cofreDestinoId = outras.find((o) => String(o.id) === destino)!.cofreId
       await api('/cofres/transferencias', 'POST', { ...corpo, cofreOrigemId: c.cofreId, cofreDestinoId })
-    } else await api(`/cofres/${c.cofreId}/${acao === 'retirar' ? 'retiradas' : 'entradas'}`, 'POST', corpo)
+    } else await api(`/cofres/${c.cofreId}/retiradas`, 'POST', corpo)
   }
-  const resumo = () => `${reais(valor!)} ${acao === 'guardar' ? 'em' : 'de'} ${c.nome}${acao === 'transferir' ? ` para ${outras.find((o) => String(o.id) === destino)!.nome}` : ''}.`
+  const resumo = () => `${reais(valor!)} de ${c.nome}${acao === 'transferir' ? ` para ${outras.find((o) => String(o.id) === destino)!.nome}` : ''}.`
 
   return (
     <Dialogo
       titulo={textos.titulo}
-      descricao={`${c.nome} tem ${reais(saldo)}.${acao === 'guardar' ? ' Use para dinheiro que não veio de uma distribuição.' : ''}`}
+      descricao={`Saldo do cofre ${c.nome}: ${reais(saldo)}`}
       acao={textos.acao}
       pode={Boolean(valor) && !passou && (acao !== 'transferir' || destino !== '')}
       aoFechar={aoFechar}
@@ -98,10 +96,10 @@ export function ExcluirCategoria({ categoria: c, outras, aoFechar, aoExcluir }: 
   const [destino, setDestino] = useState('')
   const saldo = daApi(c.saldoCofre)
   const descricao = !saldo
-    ? 'Ela sai da lista, e o histórico é preservado.'
+    ? 'O histórico continua guardado.'
     : outras.length
       ? `O cofre tem ${reais(saldo)}. Escolha para onde esse valor vai.`
-      : `O cofre tem ${reais(saldo)} e não há outra categoria para receber o valor. Crie uma ou zere o cofre antes.`
+      : `O cofre tem ${reais(saldo)}. Zere o cofre ou crie outra categoria para receber o valor.`
   return (
     <Dialogo
       titulo={`Excluir ${c.nome}?`}

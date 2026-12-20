@@ -40,7 +40,7 @@ public class DadosRelatorioService {
         this.cofres = cofres;
     }
 
-    /** Entrada é o que foi distribuído mais o guardado por fora; baixa é o gasto ou retirado. Transferências não contam (RF-22). */
+    /** Entrada é o que foi destinado no mês mais o saldo anterior informado com a categoria; baixa é o gasto ou retirado. Transferências não contam (RF-22). */
     @Transactional(readOnly = true)
     public DadosRelatorio buscar(YearMonth inicio, int quantidade) {
         List<YearMonth> meses = IntStream.range(0, quantidade).mapToObj(inicio::plusMonths).toList();
@@ -55,7 +55,7 @@ public class DadosRelatorioService {
             }
         for (MovimentacaoCofre m : movimentacoes.findAllByOrigem(OrigemMovimentacao.MANUAL)) {
             int i = meses.indexOf(YearMonth.from(m.getDataHora()));
-            if (i < 0 || m.getTipo() != TipoMovimentacao.ENTRADA) continue;
+            if (i < 0 || m.getTipo() != TipoMovimentacao.ENTRADA || m.isGuardadoNoMes()) continue;
             List<BigDecimal> entradas = linhas.computeIfAbsent(m.getCofre().getId(), id -> vazia(m.getCofre().getNome(), quantidade)).entradas();
             entradas.set(i, entradas.get(i).add(m.getValor()));
         }

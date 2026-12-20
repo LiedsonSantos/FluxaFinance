@@ -8,7 +8,7 @@ import type { GlassOptics } from '@/components/liquid-glass/glass-layer'
 import { GlassDialog, GlassDialogClose, GlassDialogContent, GlassDialogDescription, GlassDialogFooter, GlassDialogTitle } from '@/components/liquid-glass/glass-dialog'
 import { Janela } from './Janela'
 import { GlassSelect } from '@/components/liquid-glass/glass-select'
-import { forcaDoValor, lerDinheiro, paraCampo, type Centavos } from './lib/dinheiro'
+import { lerDinheiro, luzDoValor, paraCampo, type Centavos } from './lib/dinheiro'
 import { api, tipoDe, type Tipo } from './lib/api'
 import { vidrar } from './vidro'
 
@@ -276,7 +276,7 @@ export function Marca({ tipo }: { tipo: Tipo | null }) {
 
 /** Positivo é dinheiro que entra, negativo é dinheiro que sai; `de` é o maior valor do mesmo quadro. */
 type FluxoProps = { valor: Centavos; de: Centavos }
-export const corDoFluxo = ({ valor, de }: FluxoProps) => ({ '--forca': `${forcaDoValor(valor, de)}%` }) as CSSProperties
+export const corDoFluxo = ({ valor, de }: FluxoProps) => ({ '--forca': `${luzDoValor(valor, de)}%` }) as CSSProperties
 export const sentido = (valor: Centavos) => (valor < 0 ? 'sai' : 'entra')
 
 /** Um número em vidro líquido (vidro.ts), mais claro e com mais refração quanto maior a `forca` (0 a 100). O texto continua na página, para leitores de tela e para copiar. */
@@ -338,7 +338,7 @@ export const VIDRO: GlassOptics = {
 /**
  * O vidro de tudo que abre sobre a página (diálogos, Configurações, notificações): o mesmo da janela de entrada.
  * O desfoque é maior e todo fosco, porque atrás deles há texto, e não apenas a paisagem. No escuro a cobertura sobe um pouco: com menos, o texto
- * claro some quando a janela cai sobre um cofre cheio, que é branco.
+ * claro some quando a janela cai sobre uma área branca da página.
  */
 export const JANELA: { tint: number; blur: number; optics: GlassOptics } = { tint: 0.42, blur: 14, optics: { ...VIDRO, frostMix: 1, dark: { ...VIDRO.dark, tint: 0.54 } } }
 

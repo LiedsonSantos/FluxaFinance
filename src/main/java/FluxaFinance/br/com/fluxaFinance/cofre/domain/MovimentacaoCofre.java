@@ -11,6 +11,9 @@ import java.time.LocalDateTime;
 @Entity
 @Table(name = "movimentacao_cofre")
 public class MovimentacaoCofre {
+    /** A entrada criada com a categoria, para o dinheiro que já existia antes dela. */
+    public static final String SALDO_ANTERIOR = "Valor já acumulado antes do Fluxa";
+
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Integer id;
@@ -35,6 +38,11 @@ public class MovimentacaoCofre {
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "cofre_id", nullable = false)
     private Cofre cofre;
+
+    /** Dinheiro guardado direto no cofre: conta como destinado à categoria naquele mês. O saldo anterior não conta. */
+    public boolean isGuardadoNoMes() {
+        return origem == OrigemMovimentacao.MANUAL && tipo == TipoMovimentacao.ENTRADA && !SALDO_ANTERIOR.equals(descricao);
+    }
 
     public Integer getId() { return id; }
     public void setId(Integer id) { this.id = id; }

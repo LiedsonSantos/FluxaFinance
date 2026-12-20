@@ -41,7 +41,7 @@ export function Configuracoes({ aoFechar }: { aoFechar: () => void }) {
       const dia = [hoje.getFullYear(), hoje.getMonth() + 1, hoje.getDate()].map((n) => String(n).padStart(2, '0')).join('-')
       await baixar('/relatorios/geral', `FluxaFinance geral ${dia}.pdf`)
       // Sem notificação flutuante: ela cobriria esta aba, e o botão e a lista já contam o que houve.
-      await guardarAviso('PDF geral gerado', 'O arquivo está nos downloads deste aparelho.')
+      await guardarAviso('PDF geral gerado', 'Salvo nos downloads.')
       setVersao((v) => v + 1)
     } catch (e) {
       setErroPdf((e as Error).message)
@@ -59,8 +59,7 @@ export function Configuracoes({ aoFechar }: { aoFechar: () => void }) {
           <GlassDialogClose aria-label="Fechar" className="-mr-2 w-12 px-0!"><HugeiconsIcon icon={Cancel01Icon} /></GlassDialogClose>
         </div>
         <section>
-          <h3 className="font-semibold">PDF geral</h3>
-          <p className="mt-1 mb-3 text-[15px]">Todas as entradas e baixas, mês a mês, e o saldo dos cofres hoje.</p>
+          <h3 className="mb-3 font-semibold">PDF geral</h3>
           {/* Liso, como nas outras janelas: o motor recortaria um botão de vidro onde há outra peça de vidro na página de trás. */}
           <button type="button" disabled={gerando} onClick={() => void gerar()} className="inline-flex h-12 w-full items-center justify-center rounded-full bg-destaque px-5 text-[15px] font-semibold text-sobre-destaque transition-[scale] duration-150 active:scale-[0.97] disabled:opacity-45">
             {gerando ? 'Gerando…' : 'Gerar PDF'}
@@ -82,7 +81,6 @@ export function Configuracoes({ aoFechar }: { aoFechar: () => void }) {
               ))}
             </ul>
           </div>
-          <p className="pt-3 text-[13px]">Só os 30 mais recentes ficam guardados.</p>
         </section>
       </GlassDialogContent>
     </GlassDialog>

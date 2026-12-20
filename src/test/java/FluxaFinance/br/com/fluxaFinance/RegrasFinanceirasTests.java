@@ -380,11 +380,149 @@ class RegrasFinanceirasTests {
         distribuirMesPassado("100", item(mercado, "100"));
         distribuir("200", item(mercado, "120"), item(lazer, "30"));
         var r = planejamento.recomendar();
-        assertThat(r).extracting(x -> x.tipo()).containsExactlyInAnyOrder("META_APERTADA", "DESPESA_CRESCEU", "CATEGORIA_PESADA", "VALOR_LIVRE");
+        assertThat(r).extracting(x -> x.tipo()).containsExactlyInAnyOrder("META_APERTADA", "DESTINADO_ACIMA", "VALOR_LIVRE");
         assertThat(r).allSatisfy(x -> {
             assertThat(x.justificativa()).isNotBlank();
             assertThat(x.dados()).isNotEmpty();
+            assertThat(x.acao()).isNotBlank();
         });
+    }
+
+    private List<String> tiposSugeridos() { return planejamento.recomendar().stream().map(x -> x.tipo()).toList(); }
+
+    @Test
+    void recomendacao_custoFixoQueFaltaVemPrimeiroComOValor() {
+        var aluguel = fixa("Aluguel", "900");
+        fixa("Celular", "30");
+        distribuir("500", item(aluguel, "500"));
+        var r = planejamento.recomendar().getFirst();
+        assertThat(r.tipo()).isEqualTo("CUSTO_FIXO_FALTA");
+        assertThat(r.titulo()).contains("430,00");
+        assertThat(r.dados()).hasSize(2);
+        assertThat(r.acao()).contains("próxima distribuição");
+        var sobra = distribuir("600", item(aluguel, "1"));
+        assertThat(planejamento.recomendar().getFirst().acao()).as("usa o dinheiro parado").contains("599,00");
+        distribuicoes.cancelarDistribuicao(sobra.getId());
+        distribuir("430", item(aluguel, "400"), item(categorias.listarCategorias().getLast(), "30"));
+        assertThat(tiposSugeridos()).doesNotContain("CUSTO_FIXO_FALTA");
+    }
+
+    @Test
+    void recomendacao_metaEmDiaNaoRecebeAviso() {
+        var viagem = categorias.criarCategoria("Viagem", TipoCategoria.OBJETIVO, null, rs("900"), YearMonth.now().plusMonths(2).atEndOfMonth(), null);
+        assertThat(tiposSugeridos()).containsExactly("META_APERTADA");
+        distribuir("300", item(viagem, "300"));
+        assertThat(tiposSugeridos()).as("300 por mês em 3 meses fecha os 900").isEmpty();
+    }
+
+    @Test
+    void recomendacao_metaDizQuantoPassarAGuardar() {
+        var viagem = categorias.criarCategoria("Viagem", TipoCategoria.OBJETIVO, rs("100"), rs("900"), YearMonth.now().plusMonths(2).atEndOfMonth(), null);
+        assertThat(planejamento.recomendar().getFirst().titulo()).contains("600,00");
+        assertThat(planejamento.recomendar().getFirst().acao()).contains("300,00");
+        distribuir("100", item(viagem, "100"));
+        assertThat(planejamento.recomendar().getFirst().acao()).as("800 nos 2 meses que restam").contains("400,00");
+    }
+
+    @Test
+    void recomendacao_saidaDoCofreNaoEDaCategoria() {
+        var mercado = nova("Mercado", TipoCategoria.DESPESA, "800");
+        distribuir("800", item(mercado, "800"));
+        movimentacoes.registrarRetirada(mercado.getCofre().getId(), rs("500"), null);
+        assertThat(linha(mesAtual(), mercado.getId()).destinado()).isEqualByComparingTo("800");
+        assertThat(tiposSugeridos()).isEmpty();
+        distribuir("50", item(mercado, "50"));
+        assertThat(planejamento.recomendar()).singleElement().satisfies(x -> {
+            assertThat(x.tipo()).isEqualTo("DESTINADO_ACIMA");
+            assertThat(x.titulo()).contains("50,00");
+        });
+    }
+
+    @Test
+    void guardarNoCofre_contaNaCategoriaNaqueleMes() {
+        var mercado = nova("Mercado");
+        distribuir("500", item(mercado, "200"));
+        movimentacoes.registrarEntrada(mercado.getCofre().getId(), rs("150"), null);
+        movimentacoes.registrarRetirada(mercado.getCofre().getId(), rs("80"), null);
+        assertThat(linha(mesAtual(), mercado.getId()).destinado()).isEqualByComparingTo("350");
+        assertThat(mesAtual().totalDistribuido()).isEqualByComparingTo("350");
+        assertThat(mesAtual().valorInformado()).isEqualByComparingTo("650");
+        assertThat(mesAtual().naoAlocado()).as("guardar não usa o que está sem destino").isEqualByComparingTo("300");
+        assertThat(saldo(mercado)).isEqualByComparingTo("270");
+        assertThat(consolidacao.consolidar(YearMonth.now().minusMonths(1)).categorias()).isEmpty();
+    }
+
+    @Test
+    void categoriaECofre_andamJuntosNosDoisSentidosEmTodosOsTipos() {
+        for (TipoCategoria tipo : TipoCategoria.values()) {
+            var c = nova(tipo.name(), tipo, null);
+            distribuir("100", item(c, "100"));
+            assertThat(saldo(c)).as("destinar a %s entra no cofre", tipo).isEqualByComparingTo("100");
+            movimentacoes.registrarEntrada(c.getCofre().getId(), rs("40"), null);
+            assertThat(linha(mesAtual(), c.getId()).destinado()).as("guardar no cofre de %s conta no mês", tipo).isEqualByComparingTo("140");
+            assertThat(saldo(c)).isEqualByComparingTo("140");
+        }
+    }
+
+    @Test
+    void guardarNoCofre_semDistribuicaoTambemConta_masSaldoAnteriorETransferenciaNao() {
+        var viagem = categorias.criarCategoria("Viagem", TipoCategoria.OBJETIVO, null, rs("1000"), null, rs("400"));
+        var mercado = nova("Mercado");
+        assertThat(mesAtual().categorias()).isEmpty();
+        movimentacoes.registrarEntrada(viagem.getCofre().getId(), rs("50"), "Extra");
+        movimentacoes.transferirSaldo(viagem.getCofre().getId(), mercado.getCofre().getId(), rs("100"), null);
+        assertThat(mesAtual().categorias()).singleElement().satisfies(l -> {
+            assertThat(l.nome()).isEqualTo("Viagem");
+            assertThat(l.destinado()).isEqualByComparingTo("50");
+        });
+    }
+
+    @Test
+    void recomendacao_ignoraCategoriaExcluida() {
+        var antiga = nova("Antiga");
+        var outra = nova("Outra");
+        distribuirMesPassado("100", item(antiga, "100"));
+        distribuir("300", item(antiga, "300"));
+        assertThat(tiposSugeridos()).contains("DESTINADO_ACIMA");
+        categorias.excluirCategoria(antiga.getId(), outra.getId());
+        em.flush();
+        em.clear();
+        assertThat(tiposSugeridos()).isEmpty();
+    }
+
+    @Test
+    void recomendacao_pesoUsaOQueEntrouNoMes() {
+        var lazer = nova("Lazer");
+        var curso = nova("Curso");
+        var d = distribuir("1000", item(lazer, "300"), item(curso, "100"));
+        assertThat(tiposSugeridos()).as("30% do que entrou, embora 75% do distribuído").containsExactly("VALOR_LIVRE");
+        distribuicoes.editarDistribuicao(d.getId(), rs("1000"), List.of(item(lazer, "600"), item(curso, "400")));
+        assertThat(planejamento.recomendar()).singleElement().satisfies(x -> assertThat(x.acao()).contains("400,00"));
+    }
+
+    @Test
+    void recomendacao_valorLivreDizParaOndeIr() {
+        var mercado = nova("Mercado", TipoCategoria.DESPESA, "800");
+        distribuir("1000", item(mercado, "600"));
+        var r = planejamento.recomendar().stream().filter(x -> x.tipo().equals("VALOR_LIVRE")).findFirst().orElseThrow();
+        assertThat(r.dados()).singleElement().satisfies(x -> {
+            assertThat(x.rotulo()).isEqualTo("Mercado");
+            assertThat(x.valor()).contains("200,00");
+        });
+        assertThat(r.acao()).as("sobra depois do plano").contains("200,00");
+    }
+
+    @Test
+    void media_contaAnualNaoViraContaDeTodoMes() {
+        var mercado = nova("Mercado");
+        var ipva = nova("IPVA");
+        distribuirMesPassado("100", item(mercado, "100"));
+        var d = distribuir("1300", item(mercado, "100"), item(ipva, "1200"));
+        d.setDistribuidoEm(YearMonth.now().minusMonths(2).atDay(1).atTime(12, 0));
+        em.flush();
+        var p = planejamento.propor(rs("5000"));
+        assertThat(p.itens()).filteredOn(i -> i.nome().equals("IPVA")).singleElement()
+                .satisfies(i -> assertThat(i.valorSugerido()).isEqualByComparingTo("600"));
     }
 
     @Test

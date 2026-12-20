@@ -8,6 +8,7 @@ import FluxaFinance.br.com.fluxaFinance.categoria.repository.HistoricoCategoriaR
 import FluxaFinance.br.com.fluxaFinance.categoria.domain.HistoricoCategoria;
 import FluxaFinance.br.com.fluxaFinance.categoria.enums.MotivoExclusaoCategoria;
 import FluxaFinance.br.com.fluxaFinance.cofre.domain.Cofre;
+import FluxaFinance.br.com.fluxaFinance.cofre.domain.MovimentacaoCofre;
 import FluxaFinance.br.com.fluxaFinance.cofre.repository.CofreRepository;
 import FluxaFinance.br.com.fluxaFinance.cofre.service.MovimentacaoCofreService;
 import FluxaFinance.br.com.fluxaFinance.exceptions.BusinessRuleException;
@@ -54,7 +55,7 @@ public class CategoriaService {
         if (valorMeta != null) definirMeta(categoria.getId(), valorMeta, prazoMeta);
         else if (prazoMeta != null) throw new BusinessRuleException("Informe o valor da meta para definir um prazo.");
         if (valorJaAcumulado != null && valorJaAcumulado.signum() > 0)
-            movimentacaoService.registrarEntrada(categoria.getCofre().getId(), valorJaAcumulado, "Valor já acumulado antes do Fluxa");
+            movimentacaoService.registrarEntrada(categoria.getCofre().getId(), valorJaAcumulado, MovimentacaoCofre.SALDO_ANTERIOR);
         return categoria;
     }
 

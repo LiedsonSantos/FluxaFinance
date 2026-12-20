@@ -45,13 +45,7 @@ public class PlanejamentoService {
         if (valorDisponivel == null || valorDisponivel.signum() <= 0 || valorDisponivel.stripTrailingZeros().scale() > 2)
             throw new BusinessRuleException("Informe um valor maior que zero, com no máximo duas casas decimais.");
         List<ResumoMes> meses = consolidacaoService.ultimosMeses(MESES_DA_MEDIA + 1);
-        List<CategoriaPadrao> categorias = categoriaService.listarCategorias().stream()
-                .filter(c -> c.getMetaConcluidaEm() == null)
-                .sorted(Comparator.comparing((CategoriaPadrao c) -> !c.isCustoFixo())
-                        .thenComparingInt(c -> prioridade(c.getTipo()))
-                        .thenComparing(c -> c.getPrazoMeta() == null ? LocalDate.MAX : c.getPrazoMeta())
-                        .thenComparing(CategoriaPadrao::getId))
-                .toList();
+        List<CategoriaPadrao> categorias = porPrioridade();
 
         BigDecimal restante = valorDisponivel;
         List<Proposta.ItemProposta> itens = new ArrayList<>();
@@ -60,16 +54,27 @@ public class PlanejamentoService {
             BigDecimal sugerido = necessidade.valor.min(restante);
             String justificativa = necessidade.motivo;
             if (sugerido.compareTo(necessidade.valor) < 0)
-                justificativa += " O valor disponível não cobre tudo: faltariam " + reais(necessidade.valor.subtract(sugerido)) + ".";
+                justificativa += " Não coube: " + reais(necessidade.valor.subtract(sugerido)) + ".";
             restante = restante.subtract(sugerido);
             itens.add(new Proposta.ItemProposta(categoria.getId(), categoria.getNome(), categoria.getTipo(), sugerido,
                     ConsolidacaoService.percentual(sugerido, valorDisponivel), justificativa));
         }
         return new Proposta(valorDisponivel, valorDisponivel.subtract(restante), restante, itens, List.of(
                 "Custos fixos vêm primeiro, depois as outras despesas, os objetivos (prazo mais próximo antes) e, por fim, reservas.",
-                "Cada categoria usa o valor planejado por mês; sem ele, o necessário para cumprir o prazo da meta ou a média dos últimos 3 meses.",
+                "Cada categoria usa o valor planejado por mês; sem ele, o necessário para cumprir o prazo da meta ou a média dos últimos 3 meses com registro.",
                 "O que você já destinou neste mês é descontado.",
                 "Nada é gravado até você confirmar a distribuição."));
+    }
+
+    /** Quem recebe primeiro: custos fixos, outras despesas, objetivos (prazo mais próximo antes) e reservas. */
+    private List<CategoriaPadrao> porPrioridade() {
+        return categoriaService.listarCategorias().stream()
+                .filter(c -> c.getMetaConcluidaEm() == null)
+                .sorted(Comparator.comparing((CategoriaPadrao c) -> !c.isCustoFixo())
+                        .thenComparingInt(c -> prioridade(c.getTipo()))
+                        .thenComparing(c -> c.getPrazoMeta() == null ? LocalDate.MAX : c.getPrazoMeta())
+                        .thenComparing(CategoriaPadrao::getId))
+                .toList();
     }
 
     private record Necessidade(BigDecimal valor, String motivo) { }
@@ -80,86 +85,141 @@ public class PlanejamentoService {
         String motivo;
         if (temPlanejado(categoria)) {
             alvoMensal = categoria.getValorPlanejado();
-            motivo = categoria.isCustoFixo() ? "Custo fixo de " + reais(alvoMensal) + " por mês." : "Você planejou " + reais(alvoMensal) + " por mês.";
+            motivo = (categoria.isCustoFixo() ? "Custo fixo: " : "Plano: ") + reais(alvoMensal) + " por mês.";
         } else if (categoria.getValorMeta() != null && categoria.getPrazoMeta() != null && mesesAte(categoria.getPrazoMeta()) > 0) {
             alvoMensal = necessarioPorMes(categoria, jaDestinado);
-            motivo = "Para chegar a " + reais(categoria.getValorMeta()) + " até " + nomeDoMes(categoria.getPrazoMeta())
-                    + ", são necessários " + reais(alvoMensal) + " por mês.";
+            motivo = "Meta de " + reais(categoria.getValorMeta()) + " até " + nomeDoMes(categoria.getPrazoMeta()) + ": " + reais(alvoMensal) + " por mês.";
         } else {
             alvoMensal = media(categoria, meses);
             if (alvoMensal.signum() == 0)
-                return new Necessidade(BigDecimal.ZERO, "Sem valor planejado nem histórico recente. Defina um valor por mês para receber uma sugestão.");
-            motivo = "Média do que você destinou nos últimos 3 meses com registro: " + reais(alvoMensal) + ".";
+                return new Necessidade(BigDecimal.ZERO, "");
+            motivo = "Média recente: " + reais(alvoMensal) + " por mês.";
         }
         BigDecimal valor = alvoMensal.subtract(jaDestinado).max(BigDecimal.ZERO);
-        if (jaDestinado.signum() > 0) motivo += " Neste mês já foram " + reais(jaDestinado) + ".";
+        if (jaDestinado.signum() > 0) motivo += " Já destinado: " + reais(jaDestinado) + ".";
         if (categoria.getValorMeta() != null) {
             BigDecimal falta = faltaParaMeta(categoria);
             if (falta.signum() == 0)
                 return new Necessidade(BigDecimal.ZERO, "A meta de " + reais(categoria.getValorMeta()) + " já foi alcançada.");
             if (valor.compareTo(falta) > 0) {
                 valor = falta;
-                motivo += " Faltam apenas " + reais(falta) + " para a meta.";
+                motivo += " Falta só " + reais(falta) + " para a meta.";
             }
         }
         return new Necessidade(valor, motivo);
     }
 
+    /** Da mais urgente para a menos: o que falta pagar, as metas, o que passou do plano, o dinheiro parado e o peso no mês. */
     @Transactional(readOnly = true)
     public List<Recomendacao> recomendar() {
         List<ResumoMes> meses = consolidacaoService.ultimosMeses(MESES_DA_MEDIA + 1);
-        ResumoMes atual = meses.getLast(), anterior = meses.get(meses.size() - 2);
-        List<Recomendacao> lista = new ArrayList<>();
-        List<CategoriaPadrao> categorias = categoriaService.listarCategorias();
-        List<Integer> fixos = categorias.stream().filter(CategoriaPadrao::isCustoFixo).map(CategoriaPadrao::getId).toList();
-        for (CategoriaPadrao c : categorias) avaliarMeta(c, atual, meses, lista);
-        for (ResumoMes.CategoriaNoMes c : atual.categorias())
-            if (c.tipo() == TipoCategoria.DESPESA) avaliarDespesa(c, fixos.contains(c.categoriaId()), atual, anterior, lista);
-        if (atual.naoAlocado().signum() > 0)
-            lista.add(new Recomendacao("VALOR_LIVRE", "Há dinheiro sem destino neste mês",
-                    "Parte do valor informado ainda não foi destinada. Deixar assim é uma escolha válida; direcionar é uma possibilidade.",
-                    List.of(new Dado("Sem destino", reais(atual.naoAlocado()))),
-                    "Em 12 meses, guardar esse valor todo mês somaria " + reais(atual.naoAlocado().multiply(new BigDecimal("12"))) + ", sem contar rendimentos."));
+        ResumoMes atual = meses.getLast();
+        List<CategoriaPadrao> categorias = porPrioridade();
+        List<Recomendacao> lista = new ArrayList<>(), pesadas = new ArrayList<>();
+        avaliarCustosFixos(categorias, meses, lista);
+        for (CategoriaPadrao c : categorias) avaliarMeta(c, meses, lista);
+        for (CategoriaPadrao c : categorias)
+            if (c.getTipo() == TipoCategoria.DESPESA && !avaliarExcesso(c, meses, lista)) avaliarPeso(c, atual, pesadas);
+        avaliarValorLivre(categorias, meses, lista);
+        lista.addAll(pesadas);
         return lista;
     }
 
-    private void avaliarMeta(CategoriaPadrao c, ResumoMes atual, List<ResumoMes> meses, List<Recomendacao> lista) {
-        if (c.getValorMeta() == null || c.getPrazoMeta() == null || c.getMetaConcluidaEm() != null || c.getMetaAtingidaEm() != null) return;
-        if (mesesAte(c.getPrazoMeta()) <= 0) {
-            lista.add(new Recomendacao("PRAZO_VENCIDO", "O prazo de " + c.getNome() + " passou",
-                    "A meta ainda não foi alcançada. Você pode escolher um novo prazo ou rever o valor.",
-                    List.of(new Dado("Falta", reais(faltaParaMeta(c))), new Dado("Prazo", nomeDoMes(c.getPrazoMeta()))), null));
-            return;
+    private void avaliarCustosFixos(List<CategoriaPadrao> categorias, List<ResumoMes> meses, List<Recomendacao> lista) {
+        List<Dado> faltas = new ArrayList<>();
+        BigDecimal total = BigDecimal.ZERO;
+        for (CategoriaPadrao c : categorias) {
+            if (!c.isCustoFixo()) continue;
+            BigDecimal falta = calcularNecessidade(c, meses).valor;
+            if (falta.signum() == 0) continue;
+            faltas.add(new Dado(c.getNome(), reais(falta)));
+            total = total.add(falta);
         }
-        BigDecimal necessario = necessarioPorMes(c, destinadoEm(atual, c));
-        BigDecimal contribuicao = contribuicaoMensal(c, meses);
-        if (contribuicao.compareTo(necessario) < 0)
-            lista.add(new Recomendacao("META_APERTADA", c.getNome() + " não chega no prazo com o ritmo atual",
-                    "A contribuição mensal está abaixo do necessário para alcançar a meta até " + nomeDoMes(c.getPrazoMeta()) + ".",
-                    List.of(new Dado("Contribuição atual", reais(contribuicao)), new Dado("Necessário por mês", reais(necessario)),
-                            new Dado("Falta para a meta", reais(faltaParaMeta(c)))),
-                    "Aumentar " + reais(necessario.subtract(contribuicao)) + " por mês mantém o prazo."));
+        BigDecimal livre = meses.getLast().naoAlocado();
+        if (!faltas.isEmpty())
+            lista.add(new Recomendacao("CUSTO_FIXO_FALTA", "Faltam " + reais(total) + " para os custos fixos do mês",
+                    "Ainda não receberam o valor completo do mês.", faltas,
+                    livre.compareTo(total) >= 0 ? "Use os " + reais(livre) + " que estão sem destino."
+                            : "Destine " + reais(total) + " na próxima distribuição.", null));
     }
 
-    private void avaliarDespesa(ResumoMes.CategoriaNoMes c, boolean fixo, ResumoMes atual, ResumoMes anterior, List<Recomendacao> lista) {
-        BigDecimal antes = destinadoNoCofre(anterior, c.cofreId());
-        BigDecimal aumento = c.destinado().subtract(antes);
-        if (antes.signum() > 0 && ConsolidacaoService.percentual(aumento, antes).compareTo(LIMITE_CRESCIMENTO) >= 0)
-            lista.add(new Recomendacao("DESPESA_CRESCEU", c.nome() + " cresceu em relação ao mês passado",
-                    "O valor destinado subiu 20% ou mais. Vale conferir se o aumento foi planejado.",
-                    List.of(new Dado("Mês passado", reais(antes)), new Dado("Este mês", reais(c.destinado()))),
-                    "Voltar ao valor do mês passado liberaria " + reais(aumento) + " por mês."));
-        // Não adianta sugerir cortar 10% de um valor que não se escolhe, como um aluguel.
-        if (!fixo && c.percentual().compareTo(LIMITE_CONCENTRACAO) >= 0 && atual.categorias().size() > 1)
-            lista.add(new Recomendacao("CATEGORIA_PESADA", c.nome() + " concentra boa parte do mês",
-                    "Uma despesa com 40% ou mais do total distribuído deixa menos espaço para objetivos e reservas.",
-                    List.of(new Dado("Participação", c.percentual().toPlainString().replace('.', ',') + "%"), new Dado("Valor", reais(c.destinado()))),
-                    "Reduzir 10% liberaria " + reais(c.destinado().multiply(new BigDecimal("0.10")).setScale(2, RoundingMode.HALF_UP)) + " por mês."));
-        if (c.retirado().compareTo(c.destinado()) > 0)
-            lista.add(new Recomendacao("GASTO_ACIMA", "Em " + c.nome() + ", saiu mais do que entrou no mês",
-                    "As retiradas do mês passaram do valor destinado, usando saldo acumulado de antes.",
-                    List.of(new Dado("Destinado", reais(c.destinado())), new Dado("Retirado", reais(c.retirado()))),
-                    "Diferença de " + reais(c.retirado().subtract(c.destinado())) + " neste mês."));
+    private void avaliarMeta(CategoriaPadrao c, List<ResumoMes> meses, List<Recomendacao> lista) {
+        if (c.getValorMeta() == null || c.getPrazoMeta() == null || c.getMetaAtingidaEm() != null) return;
+        BigDecimal falta = faltaParaMeta(c);
+        if (falta.signum() == 0) return;
+        long restam = mesesAte(c.getPrazoMeta());
+        if (restam <= 0) {
+            lista.add(new Recomendacao("PRAZO_VENCIDO", c.getNome() + ": o prazo passou e faltam " + reais(falta),
+                    "O prazo era " + nomeDoMes(c.getPrazoMeta()) + ".",
+                    List.of(new Dado("Guardado", reais(c.getCofre().getSaldoAtual())), new Dado("Meta", reais(c.getValorMeta()))),
+                    "Destine o que falta ou escolha um novo prazo.", null));
+            return;
+        }
+        BigDecimal jaDestinado = destinadoEm(meses.getLast(), c);
+        BigDecimal ritmo = contribuicaoMensal(c, meses);
+        // Meta nova, sem plano nem histórico: o ritmo é o que ela recebeu neste mês.
+        if (ritmo.signum() == 0) ritmo = jaDestinado;
+        BigDecimal noPrazo = c.getCofre().getSaldoAtual().add(ritmo.subtract(jaDestinado).max(BigDecimal.ZERO))
+                .add(ritmo.multiply(BigDecimal.valueOf(restam - 1)));
+        BigDecimal faltara = c.getValorMeta().subtract(noPrazo);
+        if (faltara.signum() <= 0) return;
+        String prazo = nomeDoMes(c.getPrazoMeta());
+        // Com o mês já atendido, o que falta se divide só pelos próximos.
+        boolean mesAtendido = jaDestinado.compareTo(ritmo) >= 0 && restam > 1;
+        BigDecimal necessario = mesAtendido ? falta.divide(BigDecimal.valueOf(restam - 1), 2, RoundingMode.CEILING) : necessarioPorMes(c, jaDestinado);
+        String acao = restam == 1 ? "Destine mais " + reais(falta) + " neste mês ou mude o prazo."
+                : "Passe para " + reais(necessario) + " por mês" + (mesAtendido ? " a partir do mês que vem" : "") + " ou mude o prazo.";
+        lista.add(new Recomendacao("META_APERTADA", c.getNome() + ": vão faltar " + reais(faltara) + " em " + prazo,
+                ritmo.signum() == 0 ? "Esta meta ainda não recebe nada por mês." : "Com " + reais(ritmo) + " por mês, a meta não fecha no prazo.",
+                List.of(new Dado("Falta hoje", reais(falta)), new Dado("Ritmo atual", reais(ritmo) + " por mês")), acao,
+                "com " + reais(necessario) + " por mês, a meta fecha em " + prazo + "."));
+    }
+
+    /** Compara o que foi destinado no mês com o plano da categoria; sem plano, com a média recente e uma folga de 20%. Saída do cofre não conta: ela não é da categoria (PRD, 13A). Devolve se passou. */
+    private boolean avaliarExcesso(CategoriaPadrao c, List<ResumoMes> meses, List<Recomendacao> lista) {
+        boolean plano = temPlanejado(c);
+        BigDecimal base = plano ? c.getValorPlanejado() : media(c, meses), destinado = destinadoEm(meses.getLast(), c);
+        if (base.signum() == 0 || !passou(destinado, base, plano)) return false;
+        BigDecimal excesso = destinado.subtract(base);
+        lista.add(new Recomendacao("DESTINADO_ACIMA", c.getNome() + ": " + reais(excesso) + (plano ? " acima do plano" : " acima da média"),
+                "Destinado neste mês: " + reais(destinado) + ".", List.of(new Dado(plano ? "Plano" : "Média", reais(base))),
+                "Edite a distribuição para liberar " + reais(excesso) + (plano ? " ou atualize o plano." : "."), null));
+        return true;
+    }
+
+    private static boolean passou(BigDecimal valor, BigDecimal base, boolean plano) {
+        BigDecimal excesso = valor.subtract(base);
+        return excesso.signum() > 0 && (plano || ConsolidacaoService.percentual(excesso, base).compareTo(LIMITE_CRESCIMENTO) >= 0);
+    }
+
+    /** Sobre o que entrou no mês, e não sobre o que já foi distribuído. Custo fixo fica fora: não se escolhe reduzir um aluguel. */
+    private void avaliarPeso(CategoriaPadrao c, ResumoMes atual, List<Recomendacao> lista) {
+        BigDecimal destinado = destinadoEm(atual, c), parte = ConsolidacaoService.percentual(destinado, atual.valorInformado());
+        if (c.isCustoFixo() || atual.categorias().size() < 2 || parte.compareTo(LIMITE_CONCENTRACAO) <= 0) return;
+        BigDecimal limite = atual.valorInformado().multiply(LIMITE_CONCENTRACAO).divide(new BigDecimal("100"), 2, RoundingMode.HALF_UP);
+        lista.add(new Recomendacao("CATEGORIA_PESADA", c.getNome() + " leva " + parte.toPlainString().replace('.', ',') + "% do que entrou no mês",
+                "Mais de 40% do mês em uma só despesa.",
+                List.of(new Dado("Destinado", reais(destinado)), new Dado("Entrou no mês", reais(atual.valorInformado()))),
+                "Para ficar em 40%, o limite seria " + reais(limite) + ".", "isso liberaria " + reais(destinado.subtract(limite)) + " neste mês."));
+    }
+
+    /** Diz para onde o dinheiro parado pode ir: o que ainda falta no mês, na mesma ordem da sugestão de divisão. */
+    private void avaliarValorLivre(List<CategoriaPadrao> categorias, List<ResumoMes> meses, List<Recomendacao> lista) {
+        BigDecimal livre = meses.getLast().naoAlocado(), resto = livre;
+        if (livre.signum() <= 0) return;
+        List<Dado> destinos = new ArrayList<>();
+        for (CategoriaPadrao c : categorias) {
+            BigDecimal parte = calcularNecessidade(c, meses).valor.min(resto);
+            if (parte.signum() == 0) continue;
+            destinos.add(new Dado(c.getNome(), reais(parte)));
+            resto = resto.subtract(parte);
+        }
+        if (destinos.isEmpty())
+            lista.add(new Recomendacao("VALOR_LIVRE", reais(livre) + " sem destino", "Os planos do mês já estão completos.",
+                    List.of(new Dado("Sem destino", reais(livre))), "Destine a uma reserva ou deixe como está.", null));
+        else
+            lista.add(new Recomendacao("VALOR_LIVRE", reais(livre) + " sem destino", "Cabe no que ainda falta no mês:",
+                    destinos, "Edite a distribuição com esta divisão." + (resto.signum() > 0 ? " Ainda sobrariam " + reais(resto) + "." : ""), null));
     }
 
     @Transactional(readOnly = true)
@@ -201,10 +261,9 @@ public class PlanejamentoService {
         return temPlanejado(c) ? c.getValorPlanejado() : media(c, meses);
     }
 
-    /** Média dos meses anteriores que tiveram valor destinado; o mês atual ainda está em andamento. */
+    /** Média dos meses anteriores em que algo foi destinado; o atual ainda está em andamento. Um mês em que só esta categoria ficou sem nada conta como zero: uma conta anual não vira conta de todo mês. */
     private BigDecimal media(CategoriaPadrao c, List<ResumoMes> meses) {
-        List<BigDecimal> valores = meses.subList(0, meses.size() - 1).stream()
-                .map(m -> destinadoEm(m, c)).filter(v -> v.signum() > 0).toList();
+        List<BigDecimal> valores = meses.subList(0, meses.size() - 1).stream().filter(m -> m.totalDistribuido().signum() > 0).map(m -> destinadoEm(m, c)).toList();
         return valores.isEmpty() ? BigDecimal.ZERO : valores.stream().reduce(BigDecimal.ZERO, BigDecimal::add)
                 .divide(BigDecimal.valueOf(valores.size()), 2, RoundingMode.HALF_UP);
     }
@@ -224,11 +283,8 @@ public class PlanejamentoService {
         return c.getValorMeta().subtract(c.getCofre().getSaldoAtual()).max(BigDecimal.ZERO);
     }
 
-    private static BigDecimal destinadoEm(ResumoMes mes, CategoriaPadrao c) { return destinadoNoCofre(mes, c.getCofre().getId()); }
-
-    private static BigDecimal destinadoNoCofre(ResumoMes mes, Integer cofreId) {
-        return mes.categorias().stream().filter(x -> x.cofreId().equals(cofreId)).map(ResumoMes.CategoriaNoMes::destinado)
-                .findFirst().orElse(BigDecimal.ZERO);
+    private static BigDecimal destinadoEm(ResumoMes mes, CategoriaPadrao c) {
+        return mes.categorias().stream().filter(x -> x.cofreId().equals(c.getCofre().getId())).map(ResumoMes.CategoriaNoMes::destinado).findFirst().orElse(BigDecimal.ZERO);
     }
 
     private static int prioridade(TipoCategoria tipo) {

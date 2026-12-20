@@ -1,6 +1,6 @@
 import { useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { fluxoDoMes, mesCurto, nomeMes, TIPOS, type Dia, type Mes, type Projecao } from './lib/api'
-import { daApi, forcaDoValor, reais } from './lib/dinheiro'
+import { daApi, forcaDoValor, luzDoValor, reais } from './lib/dinheiro'
 
 function useLargura() {
   const ref = useRef<HTMLDivElement>(null)
@@ -55,21 +55,16 @@ function Dica({ x, largura, titulo, linhas }: { x: number; largura: number; titu
   )
 }
 
-/** A luz do resultado do mês atrás das barras: verde se sobrou, vermelha se faltou, mais alta e mais forte quanto maior a diferença. Sai de `pe` e vai no máximo até `topo`. */
-function Sombra({ x, w, pe, topo, saldo, de }: { x: number; w: number; pe: number; topo: number; saldo: number; de: number }) {
+/** Luz leve atrás das barras, entre as alturas `a` e `b`. Cabe na largura do mês e some aos poucos em todos os lados, então nunca aparece cortada. `forca` vai de 0 a 100. */
+function Brilho({ x, w, a, b, forca, cor }: { x: number; w: number; a: number; b: number; forca: number; cor: string }) {
   const id = useId()
-  if (!saldo) return null
-  const f = forcaDoValor(saldo, de) / 100
-  const ponta = pe + (topo - pe) * f
-  const cor = saldo > 0 ? 'var(--ganho)' : 'var(--perda)'
-  // Mais larga que o mês: as luzes vizinhas se misturam, como num vidro só.
-  const sobra = w * 0.2
+  if (!forca || a === b) return null
   return (
-    <g className="sombra" style={{ transformOrigin: `0 ${pe}px` }}>
-      <radialGradient id={id} cx="0" cy="0" r="1" gradientTransform={`translate(0.5 ${topo < pe ? 1 : 0}) scale(0.5 1)`}>
-        {[[0, 0.9], [0.25, 0.68], [0.5, 0.38], [0.75, 0.13], [1, 0]].map(([onde, quanto]) => <stop key={onde} offset={onde} stopColor={cor} stopOpacity={quanto * f} />)}
+    <g className="sombra">
+      <radialGradient id={id}>
+        {[[0, 0.5], [0.25, 0.4], [0.5, 0.22], [0.75, 0.07], [1, 0]].map(([onde, quanto]) => <stop key={onde} offset={onde} stopColor={cor} stopOpacity={(quanto * forca) / 100} />)}
       </radialGradient>
-      <rect x={x - sobra} y={Math.min(pe, ponta)} width={w + sobra * 2} height={Math.abs(pe - ponta)} fill={`url(#${id})`} />
+      <rect x={x} y={Math.min(a, b)} width={w} height={Math.abs(a - b)} fill={`url(#${id})`} />
     </g>
   )
 }
@@ -106,13 +101,14 @@ export function GraficoMeses({ meses, dias }: { meses: Mes[]; dias: Dia[] }) {
                 key={meses[i].mes}
                 tabIndex={0}
                 role="img"
+                className="mes"
                 onFocus={() => setAtivo(i)}
                 onBlur={() => setAtivo(null)}
                 onPointerEnter={() => setAtivo(i)}
                 aria-label={`${nomeMes(meses[i].mes)}: ${TIPOS.map((t, j) => `${t.plural} ${reais(valores[j])}`).join(', ')}, ${saldos[i] < 0 ? 'faltou' : 'sobrou'} ${reais(Math.abs(saldos[i]))}`}
               >
-                <rect x={ESQUERDA + faixa * i} y={TOPO} width={faixa} height={ALTURA - TOPO} fill={ativo === i ? 'var(--campo)' : 'transparent'} />
-                <Sombra x={ESQUERDA + faixa * i + 2} w={faixa - 4} pe={BASE} topo={TOPO} saldo={saldos[i]} de={maiorSaldo} />
+                <rect x={ESQUERDA + faixa * i} y={TOPO} width={faixa} height={ALTURA - TOPO} fill="transparent" />
+                <Brilho x={ESQUERDA + faixa * i} w={faixa} a={BASE} b={y(valores.reduce((s, v) => s + v, 0))} forca={luzDoValor(saldos[i], maiorSaldo)} cor={saldos[i] < 0 ? 'var(--perda)' : 'var(--ganho)'} />
                 {valores.map((v, j) => {
                   if (!v) return null
                   const antes = valores.slice(0, j).reduce((a, b) => a + b, 0)
@@ -150,7 +146,6 @@ export function GraficoFluxo({ dias, meses, mes, aoEscolher }: { dias: Dia[]; me
   const cima = Math.max(...valores.map((v) => v.entradas)), baixo = Math.max(...valores.map((v) => v.saidas))
   const maior = Math.max(cima, baixo)
   const saldos = valores.map((v) => v.entradas - v.saidas)
-  const maiorSaldo = Math.max(...saldos.map(Math.abs))
   const passo = escala(maior)[1]
   const acima = Math.max(1, Math.ceil(cima / passo)), abaixo = Math.ceil(baixo / passo)
   const marcas = Array.from({ length: acima + abaixo + 1 }, (_, i) => (i - abaixo) * passo)
@@ -168,6 +163,8 @@ export function GraficoFluxo({ dias, meses, mes, aoEscolher }: { dias: Dia[]; me
       <div ref={ref} className="relative" onPointerLeave={() => setAtivo(null)}>
         <svg width={largura} height={altura} role="group" aria-label="Entradas e saídas por mês, em reais">
           <defs>
+            {/* A barra é mais cheia na ponta e clareia até a linha do zero. */}
+            {[['cima', 'var(--ganho)', 0, 1], ['baixo', 'var(--perda)', 1, 0]].map(([id, cor, ponta, zero]) => <linearGradient key={id} id={`barra-${id}`} x1="0" x2="0" y1={ponta} y2={zero}><stop offset="0" stopColor={`${cor}`} /><stop offset="1" stopColor={`${cor}`} stopOpacity="0.35" /></linearGradient>)}
             <linearGradient id="brilho-barra"><stop offset="0" stopColor="#fff" stopOpacity="0.5" /><stop offset="0.35" stopColor="#fff" stopOpacity="0.08" /><stop offset="0.8" stopColor="#fff" stopOpacity="0" /><stop offset="1" stopColor="#fff" stopOpacity="0.28" /></linearGradient>
           </defs>
           {marcas.map((m) => (
@@ -185,18 +182,19 @@ export function GraficoFluxo({ dias, meses, mes, aoEscolher }: { dias: Dia[]; me
               if (!valor) return null
               const zero = y(0) - lado, h = Math.max(Math.abs(y(valor * lado) - zero), 2), r = Math.min(MEIO_FIO, h)
               const d = `M${x} ${zero}v${-lado * (h - r)}q0 ${-lado * r} ${r} ${-lado * r}h${barra - 2 * r}q${r} 0 ${r} ${lado * r}V${zero}Z`
-              return <g key={cor}><path d={d} fill={cor} fillOpacity={0.3 + (0.6 * forcaDoValor(valor, maior)) / 100} /><path d={d} fill="url(#brilho-barra)" /></g>
+              return <g key={cor}><path d={d} fill={`url(#barra-${lado > 0 ? 'cima' : 'baixo'})`} fillOpacity={0.3 + (0.6 * forcaDoValor(valor, maior)) / 100} /><path d={d} fill="url(#brilho-barra)" /></g>
             }
             return (
               <g
-                key={meses[i]} tabIndex={0} role="button" aria-pressed={escolhido} className="cursor-pointer"
+                key={meses[i]} tabIndex={0} role="button" aria-pressed={escolhido} className="mes cursor-pointer"
                 aria-label={`${nomeMes(meses[i])}: entradas ${reais(v.entradas)}, saídas ${reais(v.saidas)}`}
                 onFocus={() => setAtivo(i)} onBlur={() => setAtivo(null)} onPointerEnter={() => setAtivo(i)}
                 onClick={() => aoEscolher(meses[i])}
                 onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); aoEscolher(meses[i]) } }}
               >
-                <rect x={ESQUERDA + faixa * i} y={TOPO - 4} width={faixa} height={altura - TOPO + 4} rx="10" fill={escolhido || ativo === i ? 'var(--campo)' : 'transparent'} />
-                <Sombra x={ESQUERDA + faixa * i + 2} w={faixa - 4} pe={y(0)} topo={saldos[i] > 0 ? TOPO : base} saldo={saldos[i]} de={maiorSaldo} />
+                <rect x={ESQUERDA + faixa * i} y={TOPO - 4} width={faixa} height={altura - TOPO + 4} fill="transparent" />
+                <Brilho x={ESQUERDA + faixa * i} w={faixa} a={y(0)} b={y(v.entradas)} forca={luzDoValor(v.entradas, maior)} cor="var(--ganho)" />
+                <Brilho x={ESQUERDA + faixa * i} w={faixa} a={y(0)} b={y(-v.saidas)} forca={luzDoValor(v.saidas, maior)} cor="var(--perda)" />
                 {desenhar(v.entradas, 'var(--ganho)', 1)}
                 {desenhar(v.saidas, 'var(--perda)', -1)}
                 {(meses.length - 1 - i) % intervalo === 0 && (
@@ -271,6 +269,50 @@ export function GraficoProjecao({ projecao }: { projecao: Projecao }) {
           <Dica x={x(ativo)} largura={largura} titulo={nomeMes(pontos[ativo].mes)} linhas={[['Simulado', pontos[ativo].simulado], ['Ritmo atual', pontos[ativo].atual]]} />
         )}
       </div>
+    </figure>
+  )
+}
+
+/** A sobra de cada mês somada à dos anteriores, por um ano. O plano salvo (`salva`) ocupa dois terços da altura: assim, ao gastar menos, as barras crescem. */
+export function GraficoSobra({ inicio, sobra, salva }: { inicio: string; sobra: number; salva: number }) {
+  const [ref, largura] = useLargura()
+  const [ativo, setAtivo] = useState<number | null>(null)
+  const id = useId()
+  const [ano, mes] = inicio.split('-').map(Number)
+  const meses = Array.from({ length: 12 }, (_, i) => new Date(Date.UTC(ano, mes + i, 1)).toISOString().slice(0, 7))
+  const cheia = Math.max(Math.abs(salva) * 1.5, Math.abs(sobra), 10000) * 12
+  const base = 170, faixa = largura / 12, barra = Math.min(44, faixa * 0.66)
+  const cor = sobra < 0 ? 'var(--perda)' : 'var(--ganho)', nome = sobra < 0 ? 'Pode faltar' : 'Pode sobrar'
+  return (
+    <figure
+      ref={ref} className="relative touch-pan-y rounded-lg" tabIndex={0} role="img"
+      aria-label={`${nome} ${reais(Math.abs(sobra) * 12)} até ${nomeMes(meses[11]).toLowerCase()}. Use as setas para percorrer os meses.`}
+      onPointerLeave={() => setAtivo(null)} onBlur={() => setAtivo(null)}
+      onPointerMove={(e) => setAtivo(Math.min(11, Math.max(0, Math.floor((e.clientX - e.currentTarget.getBoundingClientRect().left) / faixa))))}
+      onKeyDown={(e) => {
+        const passo = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0
+        if (!passo) return
+        e.preventDefault()
+        setAtivo(Math.min(11, Math.max(0, (ativo ?? 11) + passo)))
+      }}
+    >
+      <svg width={largura} height={200} aria-hidden>
+        <defs>
+          <linearGradient id={`${id}-cor`} x1="0" x2="0" y1="0" y2="1"><stop offset="0" stopColor={cor} /><stop offset="1" stopColor={cor} stopOpacity="0.35" /></linearGradient>
+          <linearGradient id={`${id}-luz`}><stop offset="0" stopColor="#fff" stopOpacity="0.5" /><stop offset="0.35" stopColor="#fff" stopOpacity="0.08" /><stop offset="0.8" stopColor="#fff" stopOpacity="0" /><stop offset="1" stopColor="#fff" stopOpacity="0.28" /></linearGradient>
+        </defs>
+        {meses.map((m, i) => {
+          const h = Math.max(4, ((Math.abs(sobra) * (i + 1)) / cheia) * (base - 8))
+          const caixa = { x: faixa * i + (faixa - barra) / 2, y: base - h, width: barra, height: h, rx: Math.min(10, barra / 2, h / 2) }
+          return (
+            <g key={m} opacity={ativo === null || ativo === i ? 1 : 0.5} style={{ transition: 'opacity 0.2s' }}>
+              <rect {...caixa} fill={`url(#${id}-cor)`} /><rect {...caixa} fill={`url(#${id}-luz)`} />
+              {(i % 2 === 1 || largura > 560) && <text x={faixa * (i + 0.5)} y={192} textAnchor="middle" fontSize="12" fill="var(--tinta)">{mesCurto(m)}</text>}
+            </g>
+          )
+        })}
+      </svg>
+      {ativo !== null && <Dica x={faixa * (ativo + 0.5)} largura={largura} titulo={nomeMes(meses[ativo])} linhas={[[nome, Math.abs(sobra) * (ativo + 1)]]} />}
     </figure>
   )
 }
