@@ -29,7 +29,7 @@ function Conteudo({ categoria: c, destinado, mes }: { categoria: Categoria; dest
   }
   return (
     <>
-      <h2 className="flex items-center gap-2 pr-10 font-semibold"><Marca tipo={c.tipo} /><span className="truncate">{c.nome}</span></h2>
+      <h2 className="flex items-center gap-2 pr-10 font-semibold"><Marca tipo={c.tipo} fixo={c.custoFixo} /><span className="truncate">{c.nome}</span></h2>
       <p className="mt-3 text-[13px]">Destinado em {nomeMes(mes).split(' ')[0].toLowerCase()}</p>
       <p className="grande truncate text-[1.75rem] leading-tight">{reais(destinado)}</p>
       <dl className="mt-3 space-y-1.5 border-t border-linha pt-3 text-[13px]">

@@ -1,0 +1,126 @@
+import { useState } from 'react'
+import { GlassButton, GlassCard, GlassCounter, GlassTabs } from '@/components/liquid-glass'
+import { RangeSlider } from '@/components/liquid-glass/controls/RangeSlider'
+import type { TelaProps } from '../App'
+import { GraficoSobra } from '../graficos'
+import { Janela } from '../Janela'
+import { api, TIPOS } from '../lib/api'
+import { avisar } from '../lib/avisos'
+import { daApi, paraApi, reais } from '../lib/dinheiro'
+import { entradaMedia, itensDoPlano, previsao, soma, tetoDoPlano, type Item, type Rascunho } from '../lib/plano'
+import { ESCURO, Marca, PRINCIPAL, ROTULOS, SECUNDARIO, Vazio, VIDRO } from '../ui'
+
+const PERIODOS = [{ value: '6', label: '6 meses' }, { value: '12', label: '1 ano' }, { value: '36', label: '3 anos' }]
+
+/** O plano inteiro num cartão: gastos e dinheiro guardado mudam o gráfico na hora; nada é gravado antes de "Salvar". */
+export function Plano({ dados, recarregar }: Pick<TelaProps, 'dados' | 'recarregar'>) {
+  const [rascunho, setRascunho] = useState<Rascunho>({})
+  const [periodo, setPeriodo] = useState('12')
+  const [salvando, setSalvando] = useState(false)
+  const [erro, setErro] = useState('')
+  const itens = itensDoPlano(dados.categorias, dados.meses, rascunho)
+  const gastos = itens.filter((i) => i.categoria.tipo === 'DESPESA'), guardados = itens.filter((i) => i.categoria.tipo !== 'DESPESA')
+  const fixos = dados.categorias.filter((c) => c.custoFixo && !c.metaConcluidaEm)
+  const totalFixos = fixos.reduce((s, c) => s + daApi(c.valorPlanejado ?? 0), 0)
+  const hoje = dados.meses[dados.meses.length - 1].mes, meses = Number(periodo)
+  const entra = entradaMedia(dados.meses), teto = tetoDoPlano(itens)
+  const sai = totalFixos + soma(gastos), guardar = soma(guardados), sobra = entra - sai
+  const mudados = itens.filter((i) => i.mudou)
+  if (!dados.categorias.length) return <section className="painel"><Janela volta /><Vazio titulo="Crie uma categoria em Cofres para planejar." /></section>
+
+  const salvar = async () => {
+    setErro('')
+    setSalvando(true)
+    try {
+      for (const { categoria: c, plano } of mudados)
+        await api(`/categorias/${c.id}`, 'PUT', { nome: c.nome, tipo: c.tipo, valorPlanejado: paraApi(plano), custoFixo: c.custoFixo })
+      await recarregar()
+      setRascunho({})
+      avisar('Plano salvo', { description: `Gastar ${reais(sai)} e guardar ${reais(guardar)} por mês` })
+    } catch (x) {
+      setErro((x as Error).message)
+      // O que chegou a ser salvo deixa de ser rascunho; o resto continua na tela para tentar de novo.
+      await recarregar()
+    } finally {
+      setSalvando(false)
+    }
+  }
+  const controle = (i: Item) => {
+    const { categoria: c, plano } = i
+    // Até onde este valor pode ir sem os gastos e o que se guarda passarem do que entra no mês; um plano que já passava pode só descer.
+    const limite = entra > 0 ? Math.max(plano, plano + sobra - guardar) : undefined
+    const nota = [i.estimado && 'Média recente', c.tipo !== 'DESPESA' && previsao(i, hoje, meses)].filter(Boolean).join(' · ')
+    return (
+      <li key={c.id} className="relative max-w-md [&_label]:max-w-[55%] [&_label]:truncate [&_label]:text-base">
+        <RangeSlider
+          label={c.nome} min={0} max={teto / 100} limit={limite === undefined ? undefined : Math.floor(limite / 1000) * 10} step={10} size="lg" value={plano / 100} onChange={(v) => setRascunho((r) => ({ ...r, [c.id]: Math.round(v * 100) }))}
+          color={ESCURO ? '#8e8e93' : '#000000'} showValue={false} theme={ESCURO ? 'dark' : 'light'}
+        />
+        <strong className="numeros absolute top-0 right-1 font-semibold">{reais(plano)}</strong>
+        {nota && <p className="numeros px-1 text-sm">{nota}</p>}
+        {limite !== undefined && plano > 0 && sobra - guardar <= 0 && <p className="px-1 text-sm">No limite do que entra no mês</p>}
+      </li>
+    )
+  }
+
+  const botoes = mudados.length > 0 && (
+    <div className="flex gap-3">
+      <GlassButton size="lg" material="tinted" className={PRINCIPAL} disabled={salvando} onClick={() => void salvar()}>{salvando ? 'Salvando…' : 'Salvar'}</GlassButton>
+      <GlassButton size="lg" material="tinted" className={SECUNDARIO} disabled={salvando} onClick={() => { setRascunho({}); setErro('') }}>Desfazer</GlassButton>
+    </div>
+  )
+  const titulo = `${sobra < 0 ? 'Pode faltar' : 'Pode sobrar'} em ${PERIODOS.find((p) => p.value === periodo)!.label}`
+
+  // Em tela larga, o resumo e o gráfico ficam presos à esquerda enquanto a lista de categorias rola à direita: ajusta-se olhando o gráfico.
+  // Em tela estreita, uma faixa presa no alto da lista mostra a sobra enquanto se rola.
+  return (
+    <GlassCard tint={0.5} blur={5} optics={VIDRO} className="acompanha rounded-[40px] p-7 sm:p-10"><Janela volta firme />
+      <div className="grid grid-cols-1 items-start gap-x-12 gap-y-8 lg:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)]">
+        <div className="flex min-w-0 flex-col gap-6 lg:sticky lg:top-24">
+          {entra > 0 ? (
+            <>
+              <div className="flex flex-wrap items-start justify-between gap-4">
+                <div>
+                  <h2 className="text-[15px] font-medium">{titulo}</h2>
+                  <p className="grande mt-1 text-4xl sm:text-5xl"><GlassCounter value={(Math.abs(sobra) * meses) / 100} locales="pt-BR" format={{ style: 'currency', currency: 'BRL' }} follow /></p>
+                  <p className="mt-1 text-[15px]">Entram {reais(entra)} e saem {reais(sai)} por mês</p>
+                  <p className="text-[15px] font-medium" aria-live="polite">{sobra < 0 ? 'Falta' : 'Sobra'} no mês <strong className="numeros font-semibold">{reais(Math.abs(sobra))}</strong></p>
+                </div>
+                <GlassTabs aria-label="Período" size="md" className={`w-fit ${ROTULOS}`} value={periodo} onValueChange={setPeriodo} options={PERIODOS} />
+              </div>
+              <div data-fixo=""><GraficoSobra hoje={hoje} meses={meses} sobra={sobra} guardar={guardar} maximo={entra - totalFixos} /></div>
+              {sobra >= 0 && guardar > sobra && <p className="text-[15px] font-medium">Para guardar tudo isso, faltam {reais(guardar - sobra)} por mês.</p>}
+            </>
+          ) : <h2 className="titulo">Distribua um valor na Planilha para ver quanto pode sobrar.</h2>}
+          {erro && <p role="alert" className="font-medium text-erro max-lg:hidden">{erro}</p>}
+          <div className="max-lg:hidden">{botoes}</div>
+        </div>
+        <div data-fixo="" inert={salvando} className="flex min-w-0 flex-col gap-7">
+          {entra > 0 && (
+            <p aria-hidden className="sticky top-3 z-10 w-fit max-w-full rounded-full border border-linha bg-(--painel) px-4 py-2 text-[15px] backdrop-blur-md lg:hidden">
+              {sobra < 0 ? 'Falta' : 'Sobra'} no mês <strong className="numeros font-semibold">{reais(Math.abs(sobra))}</strong>
+              <span className="text-apoio max-sm:hidden"> · {reais(Math.abs(sobra) * meses)} em {PERIODOS.find((p) => p.value === periodo)!.label}</span>
+            </p>
+          )}
+          {fixos.length > 0 && (
+            <section>
+              <h3 className="titulo flex items-center gap-2"><Marca tipo="DESPESA" fixo />Custos fixos</h3>
+              <p className="mt-1 text-[15px]">{fixos.map((c) => `${c.nome} ${reais(daApi(c.valorPlanejado ?? 0))}`).join(', ')}. Mudam só nos Cofres.</p>
+            </section>
+          )}
+          {TIPOS.map((t) => {
+            const doTipo = itens.filter((i) => i.categoria.tipo === t.valor)
+            return doTipo.length > 0 && (
+              <section key={t.valor}>
+                <h3 className="titulo flex items-center gap-2"><Marca tipo={t.valor} />{t.plural}</h3>
+                <ul className="mt-3 grid gap-x-14 gap-y-4 md:grid-cols-2 lg:grid-cols-1">{doTipo.map(controle)}</ul>
+              </section>
+            )
+          })}
+          {erro && <p role="alert" className="font-medium text-erro lg:hidden">{erro}</p>}
+          {botoes && <div className="sticky bottom-4 z-10 lg:hidden">{botoes}</div>}
+        </div>
+      </div>
+    </GlassCard>
+  )
+}

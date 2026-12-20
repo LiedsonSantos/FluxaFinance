@@ -38,8 +38,8 @@ export function Planilha({ dados, recarregar, ir }: TelaProps) {
   // Itens cuja categoria já foi encerrada continuam na distribuição, com o valor travado.
   const encerradas = (editando?.itens ?? []).filter((i) => !ativas.some((c) => c.id === i.categoriaIdHistorico))
   const linhas = [
-    ...ativas.map((c) => ({ id: c.id, nome: c.nome, tipo: c.tipo, travada: false })),
-    ...encerradas.map((i) => ({ id: i.categoriaIdHistorico, nome: i.categoriaNome, tipo: null, travada: true })),
+    ...ativas.map((c) => ({ id: c.id, nome: c.nome, tipo: c.tipo, fixo: c.custoFixo, travada: false })),
+    ...encerradas.map((i) => ({ id: i.categoriaIdHistorico, nome: i.categoriaNome, tipo: null, fixo: false, travada: true })),
   ]
   // A planilha começa zerada: os valores vêm de quem digita ou do botão de sugestão. O que falta nos custos fixos só vira nota.
   const fixos = editando ? {} : faltaDosFixos(ativas, dados.meses.at(-1)!)
@@ -161,7 +161,7 @@ export function Planilha({ dados, recarregar, ir }: TelaProps) {
                   return (
                     <tr key={l.id}>
                       <td>
-                        <span className="flex items-center gap-2"><Marca tipo={l.tipo} />{l.nome}</span>
+                        <span className="flex items-center gap-2"><Marca tipo={l.tipo} fixo={l.fixo} />{l.nome}</span>
                         {nota && <p className="mt-0.5 pl-[18px] text-[13px] text-apoio">{nota}</p>}
                       </td>
                       <td className="valor max-sm:hidden">{porcento(valor ?? 0, disponivel ?? 0)}</td>

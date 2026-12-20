@@ -105,7 +105,7 @@ export function Resumo({ dados, ir }: TelaProps) {
                     const plano = planejado(c.categoriaId)
                     return (
                       <tr key={c.cofreId}>
-                        <td><span className="flex items-center gap-2"><Marca tipo={c.tipo} />{c.nome}{atual && fixos.some((f) => f.id === c.categoriaId) && <span className="text-[13px] text-apoio">Fixo</span>}</span></td>
+                        <td><span className="flex items-center gap-2"><Marca tipo={c.tipo} fixo={atual && fixos.some((f) => f.id === c.categoriaId)} />{c.nome}{atual && fixos.some((f) => f.id === c.categoriaId) && <span className="text-[13px] text-apoio">Fixo</span>}</span></td>
                         {atual && <td className="valor text-apoio">{plano !== null && reais(daApi(plano))}</td>}
                         <td className="valor font-semibold">{reais(daApi(c.destinado))}</td>
                         <td className="valor max-sm:hidden">{porcento(daApi(c.destinado), total)}</td>

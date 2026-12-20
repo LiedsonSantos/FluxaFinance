@@ -21,6 +21,8 @@ export type RangeSliderProps = {
   onChange?: (value: number) => void
   min?: number
   max?: number
+  /** The thumb stops here even if the track goes further (e.g. what is still free to spend). */
+  limit?: number
   step?: number
   label?: string
   /** Submits the value with the form around it under this name. */
@@ -61,6 +63,7 @@ export function RangeSlider({
   onChange,
   min = 0,
   max = 100,
+  limit,
   step = 1,
   label = 'Volume',
   name,
@@ -81,7 +84,8 @@ export function RangeSlider({
   pressSpeed = PRESS.omega,
   pressBounce = 1 - PRESS.zeta,
 }: RangeSliderProps) {
-  const [current, setCurrent] = useSyncedState(value, onChange)
+  const [current, setSynced] = useSyncedState(value, onChange)
+  const setCurrent = (v: number) => setSynced(limit === undefined ? v : Math.min(v, Math.max(limit, min)))
   const [areaRef, { width: areaW }] = useElementSize<HTMLDivElement>()
 
   const unit = trackHeights[size] / TRACK

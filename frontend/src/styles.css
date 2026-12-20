@@ -1,7 +1,8 @@
 @import 'tailwindcss';
 @import '@fontsource-variable/inter/opsz.css';
 
-/* Só branco, preto e os cinzas entre eles; a única cor é a do dinheiro que entra (--ganho) ou sai (--perda). O tema segue o sistema operacional. */
+/* Branco, preto e os cinzas entre eles; cor só no dinheiro que entra (--ganho) ou sai (--perda) e nas categorias:
+   branco para despesas, verdes para o que se guarda (objetivos e reservas) e laranja para custos fixos. O tema segue o sistema operacional. */
 :root {
   --arte: url('./fundo/claro.webp');
   --fundo: #ffffff;
@@ -13,9 +14,10 @@
   --campo: #0000000f;
   --destaque: #000000;
   --sobre-destaque: #ffffff;
-  --despesa: #1d1d1f;
-  --objetivo: #86868b;
-  --reserva: #d2d2d7;
+  --despesa: #ffffff;
+  --objetivo: #7fd0a1;
+  --reserva: #c3ecd3;
+  --fixo: #f7b77a;
   --ganho: #2c714c;
   --perda: #a5444a;
 }
@@ -32,8 +34,9 @@
     --destaque: #ffffff;
     --sobre-destaque: #000000;
     --despesa: #f5f5f7;
-    --objetivo: #8e8e93;
-    --reserva: #48484a;
+    --objetivo: #6cc393;
+    --reserva: #2f6b4a;
+    --fixo: #f0a25e;
     --ganho: #7cc79a;
     --perda: #eb958f;
   }

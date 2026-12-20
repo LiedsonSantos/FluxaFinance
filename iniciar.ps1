@@ -20,7 +20,21 @@ function Show-EnderecoCelular {
     Write-Host 'Use só em rede de confiança: a conexão não é criptografada.'
 }
 
+# Compila quando ainda não há programa pronto ou quando o código mudou desde a última compilação.
+# A marca guarda uma assinatura de cada arquivo (nome, tamanho e data): assim um arquivo apagado, renomeado ou trazido de volta com data antiga também conta como mudança.
+$marca = 'target\.compilado'
+$fontes = @(Get-ChildItem src\main\java, src\main\resources\relatorio, frontend\src, frontend\public -Recurse -File) +
+    @(Get-Item pom.xml, src\main\resources\application.properties, frontend\index.html, frontend\package.json, frontend\vite.config.ts)
+$lista = ($fontes | Sort-Object FullName | ForEach-Object { "$($_.FullName)|$($_.Length)|$($_.LastWriteTimeUtc.Ticks)" }) -join "`n"
+$assinatura = [BitConverter]::ToString([Security.Cryptography.SHA256]::Create().ComputeHash([Text.Encoding]::UTF8.GetBytes($lista)))
+$compilado = (Test-Path $marca) -and "$(Get-Content $marca -Raw -ErrorAction SilentlyContinue)".Trim() -eq $assinatura
+
 if ($null -ne (Get-ContaCriada)) {
+    # Já aberto numa janela antiga: mostrar essa seria mostrar a versão de antes da mudança.
+    if (-not $compilado) {
+        Write-Host 'O FluxaFinance já está aberto, mas numa versão anterior do código. Feche a janela preta dele e abra este arquivo de novo para ver a versão nova.'
+        exit 1
+    }
     if ($Celular) {
         $escuta = Get-NetTCPConnection -LocalPort ([uri]$endereco).Port -State Listen
         if (-not ($escuta | Where-Object LocalAddress -ne '127.0.0.1')) {
@@ -60,12 +74,8 @@ if ($Teste) {
 
 if ($Celular) { $env:FLUXA_ENDERECO = '0.0.0.0' }
 
-# Compila quando ainda não há programa pronto ou quando o código mudou depois da última compilação.
-$marca = 'target\.compilado'
-$fontes = @(Get-ChildItem src\main\java, src\main\resources\relatorio, frontend\src, frontend\public -Recurse -File) +
-    @(Get-Item pom.xml, src\main\resources\application.properties, frontend\index.html, frontend\package.json, frontend\vite.config.ts)
 $programa = Get-ChildItem target\*.jar -ErrorAction SilentlyContinue | Select-Object -First 1
-if (-not $programa -or -not (Test-Path $marca) -or ($fontes | Where-Object LastWriteTime -gt (Get-Item $marca).LastWriteTime)) {
+if (-not $programa -or -not $compilado) {
     foreach ($comando in 'java', 'npm.cmd') {
         if (-not (Get-Command $comando -ErrorAction SilentlyContinue)) { throw "Falta instalar: $comando (são necessários Java 25 e Node.js 22)." }
     }
@@ -75,7 +85,6 @@ if (-not $programa -or -not (Test-Path $marca) -or ($fontes | Where-Object LastW
         catch { throw 'O código mudou e o programa precisa ser compilado de novo. Feche a outra janela do FluxaFinance e tente outra vez.' }
     }
     Write-Host 'Compilando o FluxaFinance. Isso acontece na primeira vez e quando o código muda.'
-    $inicio = Get-Date
     $instalado = Get-Item frontend\node_modules\.package-lock.json -Force -ErrorAction SilentlyContinue
     if (-not $instalado -or (Get-Item frontend\package-lock.json).LastWriteTime -gt $instalado.LastWriteTime) {
         & npm.cmd --prefix frontend ci --ignore-scripts --no-fund
@@ -83,11 +92,13 @@ if (-not $programa -or -not (Test-Path $marca) -or ($fontes | Where-Object LastW
     }
     & npm.cmd --prefix frontend run build
     if ($LASTEXITCODE) { throw 'A interface não compilou.' }
+    # Sem isto, as interfaces antigas ficam acumuladas dentro do programa.
+    Remove-Item target\classes\static -Recurse -Force -ErrorAction SilentlyContinue
     & .\mvnw.cmd -q package -DskipTests
     if ($LASTEXITCODE) { throw 'O programa não compilou.' }
     $programa = Get-ChildItem target\*.jar | Select-Object -First 1
-    New-Item $marca -ItemType File -Force | Out-Null
-    (Get-Item $marca).LastWriteTime = $inicio
+    # A assinatura é a de antes de compilar: o que mudar durante a compilação faz compilar de novo na próxima vez.
+    Set-Content $marca $assinatura -Encoding ascii
 }
 
 $argumentos = @('-jar', "`"$($programa.FullName)`"")

@@ -270,8 +270,9 @@ export function Dialogo({ titulo, descricao, acao, deslize, pode = true, aoEnvia
   )
 }
 
-export function Marca({ tipo }: { tipo: Tipo | null }) {
-  return <span aria-hidden className="inline-block size-3 shrink-0 rounded-full border border-tinta" style={{ background: tipoDe(tipo)?.cor ?? 'transparent' }} />
+/** A cor da categoria: a do tipo, ou laranja quando é custo fixo. */
+export function Marca({ tipo, fixo = false }: { tipo: Tipo | null; fixo?: boolean }) {
+  return <span aria-hidden className="inline-block size-3 shrink-0 rounded-full border border-tinta" style={{ background: fixo ? 'var(--fixo)' : tipoDe(tipo)?.cor ?? 'transparent' }} />
 }
 
 /** Positivo é dinheiro que entra, negativo é dinheiro que sai; `de` é o maior valor do mesmo quadro. */
@@ -340,7 +341,7 @@ export const VIDRO: GlassOptics = {
  * O desfoque é maior e todo fosco, porque atrás deles há texto, e não apenas a paisagem. No escuro a cobertura sobe um pouco: com menos, o texto
  * claro some quando a janela cai sobre uma área branca da página.
  */
-export const JANELA: { tint: number; blur: number; optics: GlassOptics } = { tint: 0.42, blur: 14, optics: { ...VIDRO, frostMix: 1, dark: { ...VIDRO.dark, tint: 0.54 } } }
+export const JANELA: { tint: number; blur: number; optics: GlassOptics } = { tint: 0.32, blur: 14, optics: { ...VIDRO, frostMix: 1, dark: { ...VIDRO.dark, tint: 0.44 } } }
 
 /** O cinza padrão das abas fica abaixo de 4,5:1 sobre o vidro. */
 export const ROTULOS = '[&_[aria-checked=false]]:text-[#3a3a3c]! dark:[&_[aria-checked=false]]:text-[#d1d1d6]!'

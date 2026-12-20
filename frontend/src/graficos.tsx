@@ -1,6 +1,9 @@
 import { useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
-import { fluxoDoMes, mesCurto, nomeMes, TIPOS, type Dia, type Mes, type Projecao } from './lib/api'
+import { fluxoDoMes, mesCurto, nomeMes, TIPOS, type Dia, type Mes } from './lib/api'
 import { daApi, forcaDoValor, luzDoValor, reais } from './lib/dinheiro'
+import { somarMeses } from './lib/plano'
+import { GlassCard } from '@/components/liquid-glass'
+import { VIDRO } from './ui'
 
 function useLargura() {
   const ref = useRef<HTMLDivElement>(null)
@@ -212,107 +215,121 @@ export function GraficoFluxo({ dias, meses, mes, aoEscolher }: { dias: Dia[]; me
   )
 }
 
-export function GraficoProjecao({ projecao }: { projecao: Projecao }) {
-  const [ref, largura] = useLargura()
-  const [ativo, setAtivo] = useState<number | null>(null)
-  const pontos = projecao.pontos.map((p) => ({ mes: p.mes, atual: daApi(p.saldoAtual), simulado: daApi(p.saldoSimulado) }))
-  const ultimo = pontos.length - 1
-  const meta = projecao.valorMeta === null ? null : daApi(projecao.valorMeta)
-  const marcas = escala(Math.max(meta ?? 0, ...pontos.map((p) => Math.max(p.atual, p.simulado))))
-  const y = (v: number) => BASE - (v / marcas.at(-1)!) * (BASE - TOPO)
-  const util = largura - ESQUERDA - 20
-  const x = (i: number) => ESQUERDA + 8 + (util * i) / ultimo
-  const linha = (serie: 'atual' | 'simulado') => pontos.map((p, i) => `${i ? 'L' : 'M'}${x(i)} ${y(p[serie])}`).join('')
-  const mover = (i: number) => setAtivo(Math.min(ultimo, Math.max(0, i)))
-  const intervalo = Math.ceil(pontos.length / Math.max(2, Math.floor(largura / 80)))
-  const marcado = ativo ?? ultimo
-  return (
-    <figure>
-      <ul className="mb-3 flex flex-wrap gap-x-4 gap-y-1 text-[13px] text-apoio">
-        <li className="flex items-center gap-1.5"><span className="h-[3px] w-4 bg-tinta" />Simulado</li>
-        <li className="flex items-center gap-1.5"><span className="h-0.5 w-4" style={{ background: 'var(--objetivo)' }} />Ritmo atual</li>
-        {meta !== null && <li className="flex items-center gap-1.5"><span className="w-4 border-t-2 border-dotted border-tinta" />Meta de {reais(meta)}</li>}
-      </ul>
-      <div
-        ref={ref}
-        className="relative touch-pan-y rounded-lg"
-        tabIndex={0}
-        role="img"
-        aria-label={`Estimativa para ${nomeMes(pontos[ultimo].mes)}: ${reais(pontos[ultimo].simulado)} simulado, ${reais(pontos[ultimo].atual)} no ritmo atual. Use as setas para percorrer os meses.`}
-        onPointerLeave={() => setAtivo(null)}
-        onBlur={() => setAtivo(null)}
-        onPointerMove={(e) => mover(Math.round(((e.clientX - e.currentTarget.getBoundingClientRect().left - ESQUERDA - 8) / util) * ultimo))}
-        onKeyDown={(e) => {
-          const passo = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0
-          if (!passo) return
-          e.preventDefault()
-          mover(marcado + passo)
-        }}
-      >
-        <svg width={largura} height={ALTURA} aria-hidden>
-          <Grade marcas={marcas} y={y} largura={largura} />
-          {meta !== null && <line x1={ESQUERDA} x2={largura} y1={y(meta)} y2={y(meta)} stroke="var(--tinta)" strokeWidth="1.5" strokeDasharray="1.5 4" />}
-          <path d={linha('atual')} fill="none" stroke="var(--objetivo)" strokeWidth="2" strokeLinejoin="round" />
-          <path d={linha('simulado')} fill="none" stroke="var(--tinta)" strokeWidth="3" strokeLinejoin="round" />
-          {pontos.map((p, i) => i % intervalo === 0 && (
-            <text key={p.mes} x={x(i)} y={ALTURA - 10} textAnchor={i === ultimo ? 'end' : 'middle'} fontSize="12" fill="var(--apoio)">
-              {mesCurto(p.mes)}/{p.mes.slice(2, 4)}
-            </text>
-          ))}
-          {ativo !== null && <line x1={x(ativo)} x2={x(ativo)} y1={TOPO} y2={BASE} stroke="var(--apoio)" />}
-          <g stroke="var(--superficie)" strokeWidth="2">
-            <circle cx={x(marcado)} cy={y(pontos[marcado].atual)} r="5" fill="var(--objetivo)" />
-            <circle cx={x(marcado)} cy={y(pontos[marcado].simulado)} r="6" fill="var(--tinta)" />
-          </g>
-        </svg>
-        {ativo !== null && (
-          <Dica x={x(ativo)} largura={largura} titulo={nomeMes(pontos[ativo].mes)} linhas={[['Simulado', pontos[ativo].simulado], ['Ritmo atual', pontos[ativo].atual]]} />
-        )}
-      </div>
-    </figure>
-  )
+/** Topo arredondado (4 px) e base reta, como pede uma coluna que nasce da linha de base. */
+const coluna = (x: number, y: number, w: number, h: number, r = 4) => {
+  const c = Math.min(r, w / 2, h)
+  return `M${x} ${y + h}V${y + c}q0 ${-c} ${c} ${-c}H${x + w - c}q${c} 0 ${c} ${c}V${y + h}Z`
 }
 
-/** A sobra de cada mês somada à dos anteriores, por um ano. O plano salvo (`salva`) ocupa dois terços da altura: assim, ao gastar menos, as barras crescem. */
-export function GraficoSobra({ inicio, sobra, salva }: { inicio: string; sobra: number; salva: number }) {
+/** Valor curto para o eixo: R$ 800, R$ 12 mil, R$ 1,2 mi. */
+const curto = (centavos: number) => {
+  const v = centavos / 100
+  if (v >= 1e6) return `R$ ${(v / 1e6).toLocaleString('pt-BR', { maximumFractionDigits: 1 })} mi`
+  if (v >= 1e4) return `R$ ${Math.round(v / 1e3).toLocaleString('pt-BR')} mil`
+  return `R$ ${Math.round(v).toLocaleString('pt-BR')}`
+}
+
+/**
+ * A sobra de cada mês somada à dos anteriores: a escada. Embaixo o que será guardado, em cima o que fica livre, separados por uma fresta. Em 3 anos, cada coluna é um trimestre.
+ * A escala é fixa: o topo é `maximo`, o que sobraria sem gasto nenhum além dos fixos. Assim, mexer nos controles só muda a altura das colunas, nunca a grade.
+ */
+export function GraficoSobra({ hoje, meses, sobra, guardar, maximo }: { hoje: string; meses: number; sobra: number; guardar: number; maximo: number }) {
   const [ref, largura] = useLargura()
   const [ativo, setAtivo] = useState<number | null>(null)
   const id = useId()
-  const [ano, mes] = inicio.split('-').map(Number)
-  const meses = Array.from({ length: 12 }, (_, i) => new Date(Date.UTC(ano, mes + i, 1)).toISOString().slice(0, 7))
-  const cheia = Math.max(Math.abs(salva) * 1.5, Math.abs(sobra), 10000) * 12
-  const base = 170, faixa = largura / 12, barra = Math.min(44, faixa * 0.66)
-  const cor = sobra < 0 ? 'var(--perda)' : 'var(--ganho)', nome = sobra < 0 ? 'Pode faltar' : 'Pode sobrar'
+  const quantas = Math.min(meses, 12), passo = meses / quantas, ultima = quantas - 1
+  const barras = Array.from({ length: quantas }, (_, i) => ({ mes: somarMeses(hoje, (i + 1) * passo), n: (i + 1) * passo }))
+  const falta = sobra < 0, total = Math.abs(sobra), guardado = falta ? 0 : Math.min(guardar, sobra), livre = total - guardado
+  const marcas = escala(Math.max(maximo, total, 10000) * meses)
+  const topo = 22, base = 182, eixo = 64, util = Math.max(0, largura - eixo)
+  const y = (v: number) => base - (v / marcas.at(-1)!) * (base - topo)
+  const faixa = util / quantas, barra = Math.min(24, faixa * 0.55)
+  const cor = falta ? 'var(--perda)' : 'var(--ganho)'
+  const mover = (i: number) => setAtivo(Math.min(ultima, Math.max(0, i)))
+  const rotulo = ativo ?? ultima
   return (
-    <figure
-      ref={ref} className="relative touch-pan-y rounded-lg" tabIndex={0} role="img"
-      aria-label={`${nome} ${reais(Math.abs(sobra) * 12)} até ${nomeMes(meses[11]).toLowerCase()}. Use as setas para percorrer os meses.`}
-      onPointerLeave={() => setAtivo(null)} onBlur={() => setAtivo(null)}
-      onPointerMove={(e) => setAtivo(Math.min(11, Math.max(0, Math.floor((e.clientX - e.currentTarget.getBoundingClientRect().left) / faixa))))}
-      onKeyDown={(e) => {
-        const passo = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0
-        if (!passo) return
-        e.preventDefault()
-        setAtivo(Math.min(11, Math.max(0, (ativo ?? 11) + passo)))
-      }}
-    >
-      <svg width={largura} height={200} aria-hidden>
-        <defs>
-          <linearGradient id={`${id}-cor`} x1="0" x2="0" y1="0" y2="1"><stop offset="0" stopColor={cor} /><stop offset="1" stopColor={cor} stopOpacity="0.35" /></linearGradient>
-          <linearGradient id={`${id}-luz`}><stop offset="0" stopColor="#fff" stopOpacity="0.5" /><stop offset="0.35" stopColor="#fff" stopOpacity="0.08" /><stop offset="0.8" stopColor="#fff" stopOpacity="0" /><stop offset="1" stopColor="#fff" stopOpacity="0.28" /></linearGradient>
-        </defs>
-        {meses.map((m, i) => {
-          const h = Math.max(4, ((Math.abs(sobra) * (i + 1)) / cheia) * (base - 8))
-          const caixa = { x: faixa * i + (faixa - barra) / 2, y: base - h, width: barra, height: h, rx: Math.min(10, barra / 2, h / 2) }
-          return (
-            <g key={m} opacity={ativo === null || ativo === i ? 1 : 0.5} style={{ transition: 'opacity 0.2s' }}>
-              <rect {...caixa} fill={`url(#${id}-cor)`} /><rect {...caixa} fill={`url(#${id}-luz)`} />
-              {(i % 2 === 1 || largura > 560) && <text x={faixa * (i + 0.5)} y={192} textAnchor="middle" fontSize="12" fill="var(--tinta)">{mesCurto(m)}</text>}
+    <figure>
+      <div
+        ref={ref} className="relative touch-pan-y rounded-lg" tabIndex={0} role="img"
+        aria-label={`${falta ? 'Pode faltar' : 'Pode sobrar'} ${reais(total * meses)} até ${nomeMes(barras[ultima].mes).toLowerCase()}${falta ? '' : `: ${reais(guardado * meses)} guardados e ${reais(livre * meses)} livres`}. Use as setas para percorrer os meses.`}
+        onPointerLeave={() => setAtivo(null)} onBlur={() => setAtivo(null)}
+        onPointerMove={(e) => mover(Math.floor((e.clientX - e.currentTarget.getBoundingClientRect().left) / faixa))}
+        onKeyDown={(e) => {
+          const lado = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0
+          if (!lado) return
+          e.preventDefault()
+          mover((ativo ?? ultima) + lado)
+        }}
+      >
+        <svg width={largura} height={212} aria-hidden>
+          <defs>
+            <linearGradient id={`${id}-cor`} x1="0" x2="0" y1="0" y2="1">
+              <stop offset="0" style={{ stopColor: `color-mix(in oklab, ${cor} 70%, white)` }} />
+              <stop offset="1" style={{ stopColor: cor }} />
+            </linearGradient>
+          </defs>
+          {/* Grade discreta, com os valores à direita. */}
+          {marcas.map((m) => (
+            <g key={m}>
+              <line x1={0} x2={util} y1={y(m)} y2={y(m)} stroke="var(--linha)" />
+              {m > 0 && <text x={largura} y={y(m) + 4} textAnchor="end" fontSize="12" fill="var(--apoio)" className="numeros">{curto(m)}</text>}
             </g>
-          )
-        })}
-      </svg>
-      {ativo !== null && <Dica x={faixa * (ativo + 0.5)} largura={largura} titulo={nomeMes(meses[ativo])} linhas={[[nome, Math.abs(sobra) * (ativo + 1)]]} />}
+          ))}
+          {barras.map(({ mes, n }, i) => {
+            const x = faixa * i + (faixa - barra) / 2
+            const hg = guardado ? Math.max(2, base - y(guardado * n)) : 0
+            const ht = Math.max(3, base - y(total * n))
+            // A fresta de 2 px entre o guardado e o livre, na cor do fundo: separa as duas partes sem desenhar borda.
+            const temLivre = livre > 0 && ht - hg > 4
+            return (
+              <g key={mes} opacity={ativo === null || ativo === i ? 1 : 0.45} style={{ transition: 'opacity 0.2s' }}>
+                {temLivre && <path d={coluna(x, base - ht, barra, ht - hg - (hg ? 2 : 0))} fill={`url(#${id}-cor)`} fillOpacity={0.35} />}
+                {hg > 0 && <path d={coluna(x, base - hg, barra, hg)} fill={`url(#${id}-cor)`} />}
+                {falta && <path d={coluna(x, base - ht, barra, ht)} fill={`url(#${id}-cor)`} />}
+                {(faixa > 40 || (ultima - i) % 2 === 0) && <text x={x + barra / 2} y={204} textAnchor="middle" fontSize="12" fill="var(--apoio)">{mesCurto(mes)}{meses > 12 && `/${mes.slice(2, 4)}`}</text>}
+              </g>
+            )
+          })}
+          <line x1={0} x2={util} y1={base + 0.5} y2={base + 0.5} stroke="var(--apoio)" strokeOpacity="0.5" />
+          {/* Um único valor escrito: o da última coluna, ou o da que está em destaque. */}
+          <text
+            x={Math.min(Math.max(faixa * (rotulo + 0.5), 40), util - 40)} y={Math.max(14, y(total * barras[rotulo].n) - 8)}
+            textAnchor="middle" fontSize="13" fontWeight="600" fill="var(--tinta)" className="numeros"
+          >{curto(total * barras[rotulo].n)}</text>
+        </svg>
+        {ativo !== null && (
+          // Detalhe em vidro, com cantos redondos, preso acima da coluna.
+          <GlassCard
+            tint={0.5} blur={8} optics={VIDRO} aria-hidden
+            className="pointer-events-none absolute top-0 z-10 w-48 rounded-[22px] px-4 py-3 text-[13px]"
+            style={{ left: Math.min(Math.max(faixa * (ativo + 0.5) - 96, 0), Math.max(largura - 192, 0)) }}
+          >
+            <p className="mb-1 font-semibold">{nomeMes(barras[ativo].mes)}</p>
+            {(falta ? [['Pode faltar', total]] as const : [['Guardado', guardado], ['Livre', livre]] as const).map(([nome, v]) => (
+              <p key={nome} className="flex justify-between gap-2"><span className="opacity-75">{nome}</span><span className="numeros">{reais(v * barras[ativo].n)}</span></p>
+            ))}
+          </GlassCard>
+        )}
+      </div>
+      <div className="mt-2 text-sm">
+        {!falta && (
+          <ul className="mb-1 flex gap-x-5">
+            <li className="flex items-center gap-1.5"><span className="size-2.5 rounded-full bg-(--ganho)" />Guardado</li>
+            <li className="flex items-center gap-1.5"><span className="size-2.5 rounded-full bg-(--ganho) opacity-35" />Livre</li>
+          </ul>
+        )}
+        <details>
+          <summary className="cursor-pointer text-apoio">Ver em tabela</summary>
+          <table className="tabela mt-2">
+            <thead><tr><th>Até</th>{!falta && <th className="valor">Guardado</th>}<th className="valor">{falta ? 'Pode faltar' : 'Livre'}</th></tr></thead>
+            <tbody>
+              {barras.map(({ mes, n }) => (
+                <tr key={mes}><td>{nomeMes(mes)}</td>{!falta && <td className="valor">{reais(guardado * n)}</td>}<td className="valor">{reais((falta ? total : livre) * n)}</td></tr>
+              ))}
+            </tbody>
+          </table>
+        </details>
+      </div>
     </figure>
   )
 }
