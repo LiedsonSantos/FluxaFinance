@@ -56,9 +56,7 @@ export function Entrada() {
       <GlassCard tint={0.42} blur={6} optics={VIDRO} className="surge w-full max-w-md rounded-[40px] p-8">
         <Janela />
         <h1 className="grande text-4xl">FluxaFinance</h1>
-        <p className="mt-1 text-[15px]">
-          {teste ? 'Ambiente de teste. Use à vontade: tudo some quando o programa fechar, e seus dados de verdade não são usados.' : contaCriada === false ? 'Crie a conta deste computador. Só existe uma, e ela é sua.' : 'Entre para ver para onde vai o seu dinheiro.'}
-        </p>
+        {(teste || contaCriada === false) && <p className="mt-1 text-[15px]">{teste ? 'Ambiente de teste. Nada é salvo.' : 'Crie a sua conta.'}</p>}
         {contaCriada === null ? (
           erro && <GlassButton className="mt-6" size="lg" onClick={consultar}>Tentar de novo</GlassButton>
         ) : (

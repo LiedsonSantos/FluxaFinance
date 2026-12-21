@@ -11,16 +11,19 @@ export const paraCampo = (c: Centavos) => semSimbolo.format(c / 100)
 export const porcento = (parte: number, total: number) =>
   `${(total ? (parte / total) * 100 : 0).toLocaleString('pt-BR', { maximumFractionDigits: 1 })}%`
 
-/** Quanto o vaso do cofre está cheio, de 0 a 1: em relação à meta ou, sem meta ou além dela, ao maior saldo que já teve. */
-export const nivelDoCofre = (saldo: Centavos, meta: Centavos | null, maiorSaldo: Centavos) =>
-  saldo <= 0 ? 0 : saldo / Math.max(saldo, maiorSaldo, meta ?? 0)
-
 /**
  * Quanta cor um valor que entra ou sai recebe, de 0 a 100: maior em relação à `referencia` (o maior valor do mesmo quadro), mais viva.
  * A raiz separa melhor os valores pequenos, e o mínimo de 35 deixa ver se é ganho ou perda. Zero não tem cor.
  */
 export const forcaDoValor = (valor: Centavos, referencia: Centavos) =>
   valor === 0 ? 0 : Math.round(35 + 65 * Math.sqrt(Math.min(1, Math.abs(valor) / Math.max(Math.abs(referencia), 1))))
+
+/**
+ * Quanto a luz de um ganho ou gasto brilha, de 0 a 100. Cresce quase na mesma proporção do valor: um gasto pequeno mal aparece, e o maior do quadro brilha por inteiro.
+ * O texto e as barras usam `forcaDoValor`, que precisa continuar legível nos valores pequenos.
+ */
+export const luzDoValor = (valor: Centavos, referencia: Centavos) =>
+  valor === 0 ? 0 : Math.round(10 + 90 * Math.min(1, Math.abs(valor) / Math.max(Math.abs(referencia), 1)) ** 0.85)
 
 /** Lê "1.234,56", "1234,5", "1234.56" e "R$ 10". Devolve null quando não é um valor válido. */
 export function lerDinheiro(texto: string): Centavos | null {

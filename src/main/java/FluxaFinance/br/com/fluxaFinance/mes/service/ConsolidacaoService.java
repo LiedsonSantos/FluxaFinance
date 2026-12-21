@@ -117,7 +117,8 @@ public class ConsolidacaoService {
                 linha.destinado = linha.destinado.add(item.getValorAtribuido());
             }
         for (MovimentacaoCofre m : manuais) {
-            if (m.getTipo() != TipoMovimentacao.RETIRADA || !YearMonth.from(m.getDataHora()).equals(mes)) continue;
+            boolean retirada = m.getTipo() == TipoMovimentacao.RETIRADA;
+            if (!retirada && !m.isGuardadoNoMes() || !YearMonth.from(m.getDataHora()).equals(mes)) continue;
             Cofre cofre = m.getCofre();
             Linha linha = linhas.computeIfAbsent(cofre.getId(), id -> new Linha());
             if (linha.nome == null) {
@@ -127,7 +128,12 @@ public class ConsolidacaoService {
                     linha.tipo = cofre.getCategoriaPadrao().getTipo();
                 }
             }
-            linha.retirado = linha.retirado.add(m.getValor());
+            if (retirada) linha.retirado = linha.retirado.add(m.getValor());
+            else {
+                // Guardado direto no cofre: entrou e já tem destino, então não muda o que está sem destino.
+                linha.destinado = linha.destinado.add(m.getValor());
+                informado = informado.add(m.getValor());
+            }
         }
 
         BigDecimal distribuido = linhas.values().stream().map(l -> l.destinado).reduce(BigDecimal.ZERO, BigDecimal::add);

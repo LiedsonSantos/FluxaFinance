@@ -5,7 +5,7 @@ import FluxaFinance.br.com.fluxaFinance.categoria.enums.TipoCategoria;
 import java.math.BigDecimal;
 import java.util.List;
 
-/** Visão consolidada de um mês (RF-20). As distribuições individuais continuam preservadas. */
+/** Visão consolidada de um mês (RF-20): distribuições e o que foi guardado direto nos cofres. As distribuições individuais continuam preservadas. */
 public record ResumoMes(String mes, int operacoes, BigDecimal valorInformado, BigDecimal totalDistribuido,
                         BigDecimal naoAlocado, BigDecimal totalRetirado, List<CategoriaNoMes> categorias) {
 

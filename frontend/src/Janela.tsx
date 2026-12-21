@@ -25,8 +25,10 @@ class Mola {
  *
  * Com `volta`, a peça tem lugar fixo na página (um cartão, a barra de abas): puxada com o mouse, estica como presa
  * por um elástico e balança de volta. Mudar `impulso` dá nela um empurrão para o lado em que o número andou.
+ *
+ * Com `firme`, para peças grandes cheias de controles: o mouse que passa a balança só um pouco, e ela inclina e estica bem menos e volta mais depressa.
  */
-export function Janela({ volta = false, impulso }: { volta?: boolean; impulso?: number }) {
+export function Janela({ volta = false, impulso, firme = false }: { volta?: boolean; impulso?: number; firme?: boolean }) {
   const alca = useRef<HTMLSpanElement>(null)
   const empurrar = useRef((_lado: number) => {})
   const anterior = useRef(impulso)
@@ -86,7 +88,8 @@ export function Janela({ volta = false, impulso }: { volta?: boolean; impulso?: 
       return v - fora + (fora * 60) / (60 + Math.abs(fora))
     }
     /** Preso por um elástico: anda quase junto no começo e nunca passa de 160 px. */
-    const estica = (v: number) => (v * 160) / (160 + Math.abs(v))
+    const alcance = firme ? 70 : 160
+    const estica = (v: number) => (v * alcance) / (alcance + Math.abs(v))
     const deslizar = (m: Mola, [a, b]: [number, number], dt: number, bater: (forca: number) => void) => {
       m.vel *= Math.exp(-5 * dt)
       m.v += m.vel * dt
@@ -112,13 +115,13 @@ export function Janela({ volta = false, impulso }: { volta?: boolean; impulso?: 
           deslizar(x, borda.x, dt, (f) => { ry.vel -= entre(f * 0.05, -70, 70) })
           deslizar(y, borda.y, dt, (f) => { rx.vel += entre(f * 0.05, -70, 70) })
         } else if (!mao) {
-          const [k, c] = volta ? [210, 15] : [260, 28]
+          const [k, c] = firme ? [300, 30] : volta ? [210, 15] : [260, 28]
           x.puxar(casa.x, k, c, dt)
           y.puxar(casa.y, k, c, dt)
         }
         // Inclina-se na direção em que vai, e pende do ponto em que foi pega.
         const inclina = !calma && (mao || solta)
-        const [c, freio, max] = volta ? [13, 140, 6] : [18, 300, 4]
+        const [c, freio, max] = firme ? [20, 320, 2.5] : volta ? [13, 140, 6] : [18, 300, 4]
         ry.puxar(inclina ? entre(x.vel / freio, -max, max) * leve : 0, 170, c, dt)
         rx.puxar(inclina ? entre(-y.vel / freio, -max, max) * leve : 0, 170, c, dt)
         rz.puxar(inclina && mao ? entre((x.vel / 900) * mao.altura, -1.5, 1.5) * leve : 0, 170, c, dt)
@@ -142,7 +145,7 @@ export function Janela({ volta = false, impulso }: { volta?: boolean; impulso?: 
     }
     const medir = () => janela.dispatchEvent(new Event('glass-measure'))
 
-    empurrar.current = (lado) => { ry.vel += lado * 75 * leve; acordar() }
+    empurrar.current = (lado) => { ry.vel += lado * (firme ? 25 : 75) * leve; acordar() }
 
     /** Enquanto se digita nela ou um menu dela está aberto, a peça não balança com o mouse. */
     const ocupada = () => (document.activeElement?.matches('input, textarea') && janela.contains(document.activeElement)) || janela.querySelector('[aria-expanded=true][aria-haspopup]') !== null
@@ -155,8 +158,9 @@ export function Janela({ volta = false, impulso }: { volta?: boolean; impulso?: 
         acordar()
       } else if (!mao && !calma && e.pointerType === 'mouse' && !e.buttons && janela.contains(e.target as Node) && !(e.target as Element).closest('form') && !ocupada()) {
         // O mouse esbarra no vidro: o empurrão é proporcional à velocidade da mão.
-        ry.vel = entre(ry.vel + entre(e.movementX, -40, 40) * 0.2 * leve, -16, 16)
-        rx.vel = entre(rx.vel - entre(e.movementY, -40, 40) * 0.2 * leve, -16, 16)
+        const [forca, teto] = firme ? [0.06, 5] : [0.2, 16]
+        ry.vel = entre(ry.vel + entre(e.movementX, -40, 40) * forca * leve, -teto, teto)
+        rx.vel = entre(rx.vel - entre(e.movementY, -40, 40) * forca * leve, -teto, teto)
         acordar()
       }
     }
@@ -214,7 +218,7 @@ export function Janela({ volta = false, impulso }: { volta?: boolean; impulso?: 
       janela.removeEventListener('pointerdown', pegar)
       janela.removeEventListener('animationend', medir)
     }
-  }, [volta])
+  }, [volta, firme])
 
   return volta ? <span ref={alca} hidden /> : <span ref={alca} aria-hidden data-pega="" data-glass-skip="" className="pega" />
 }

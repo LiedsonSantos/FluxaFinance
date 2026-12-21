@@ -23,13 +23,15 @@ export function Resumo({ dados, ir }: TelaProps) {
   const porTipo = TIPOS.map((t) => ({ ...t, soma: mes.categorias.filter((c) => c.tipo === t.valor).reduce((s, c) => s + daApi(c.destinado), 0) }))
   const planejado = (id: number | null) => categorias.find((c) => c.id === id)?.valorPlanejado ?? null
   // No mês atual, categorias com plano aparecem mesmo antes de receber dinheiro.
-  const aguardando = atual ? categorias.filter((c) => c.valorPlanejado && !mes.categorias.some((m) => m.cofreId === c.cofreId)) : []
+  // Um mês em que só saiu dinheiro do cofre não é movimento da categoria.
+  const destinadas = mes.categorias.filter((c) => daApi(c.destinado))
+  const aguardando = atual ? categorias.filter((c) => c.valorPlanejado && !destinadas.some((m) => m.cofreId === c.cofreId)) : []
   const fixos = categorias.filter((c) => c.custoFixo)
   const totalFixos = fixos.reduce((s, c) => s + daApi(c.valorPlanejado ?? 0), 0)
   const faltaFixos = Object.values(faltaDosFixos(categorias, mes)).reduce((s, v) => s + v, 0)
   const linhas = [
-    ...mes.categorias,
-    ...aguardando.map((c) => ({ categoriaId: c.id, cofreId: c.cofreId, nome: c.nome, tipo: c.tipo, destinado: 0, retirado: 0 })),
+    ...destinadas,
+    ...aguardando.map((c) => ({ categoriaId: c.id, cofreId: c.cofreId, nome: c.nome, tipo: c.tipo, destinado: 0 })),
   ]
 
   return (
@@ -67,9 +69,9 @@ export function Resumo({ dados, ir }: TelaProps) {
       </GlassCard>
 
       <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <div className="painel"><Janela volta /><Luz valor={daApi(mes.valorInformado)} de={maior} /><Numero rotulo="Valor informado" valor={reais(daApi(mes.valorInformado))} forca={forcaDoValor(daApi(mes.valorInformado), maior)} nota={mes.operacoes === 1 ? '1 distribuição' : `${mes.operacoes} distribuições`} /></div>
+        <div className="painel"><Janela volta /><Luz valor={daApi(mes.valorInformado)} de={maior} /><Numero rotulo="Valor informado" valor={reais(daApi(mes.valorInformado))} forca={forcaDoValor(daApi(mes.valorInformado), maior)} nota={!mes.operacoes ? undefined : mes.operacoes === 1 ? '1 distribuição' : `${mes.operacoes} distribuições`} /></div>
         <div className="painel"><Janela volta /><Numero rotulo="Sem destino" valor={reais(daApi(mes.naoAlocado))} /></div>
-        <div className="painel"><Janela volta /><Luz valor={-daApi(mes.totalRetirado)} de={maior} /><Numero rotulo="Gasto ou retirado" valor={reais(daApi(mes.totalRetirado))} forca={forcaDoValor(daApi(mes.totalRetirado), maior)} /></div>
+        <div className="painel"><Janela volta /><Luz valor={-daApi(mes.totalRetirado)} de={maior} /><Numero rotulo="Saiu dos cofres" valor={reais(daApi(mes.totalRetirado))} forca={forcaDoValor(daApi(mes.totalRetirado), maior)} /></div>
         <div className="painel"><Janela volta /><Numero rotulo="Saldo nos cofres hoje" valor={reais(daApi(acumulado.saldoCofres))} /></div>
       </dl>
 
@@ -77,7 +79,7 @@ export function Resumo({ dados, ir }: TelaProps) {
         <section className="painel"><Janela volta />
           <h2 className="titulo mb-4">Categorias do mês</h2>
           {atual && fixos.length > 0 && (
-            <p className="-mt-3 mb-4 text-[15px] text-apoio">Custos fixos: {reais(totalFixos)} por mês. {faltaFixos ? `Faltam ${reais(faltaFixos)} neste mês.` : 'Já separados neste mês.'}</p>
+            <p className="-mt-3 mb-4 text-[15px] text-apoio">Custos fixos: {reais(totalFixos)}{faltaFixos ? `, faltam ${reais(faltaFixos)}` : ''}</p>
           )}
           {linhas.length === 0 ? (
             <Vazio titulo={categorias.length ? 'Nada foi destinado neste mês.' : 'Comece criando suas categorias.'}>
@@ -96,7 +98,6 @@ export function Resumo({ dados, ir }: TelaProps) {
                     {atual && <th className="valor">Planejado</th>}
                     <th className="valor">Destinado</th>
                     <th className="valor max-sm:hidden">Parte</th>
-                    <th className="valor max-sm:hidden">Retirado</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -104,11 +105,10 @@ export function Resumo({ dados, ir }: TelaProps) {
                     const plano = planejado(c.categoriaId)
                     return (
                       <tr key={c.cofreId}>
-                        <td><span className="flex items-center gap-2"><Marca tipo={c.tipo} />{c.nome}{atual && fixos.some((f) => f.id === c.categoriaId) && <span className="text-[13px] text-apoio">Fixo</span>}</span></td>
-                        {atual && <td className="valor text-apoio">{plano === null ? 'Sem plano' : reais(daApi(plano))}</td>}
+                        <td><span className="flex items-center gap-2"><Marca tipo={c.tipo} fixo={atual && fixos.some((f) => f.id === c.categoriaId)} />{c.nome}{atual && fixos.some((f) => f.id === c.categoriaId) && <span className="text-[13px] text-apoio">Fixo</span>}</span></td>
+                        {atual && <td className="valor text-apoio">{plano !== null && reais(daApi(plano))}</td>}
                         <td className="valor font-semibold">{reais(daApi(c.destinado))}</td>
                         <td className="valor max-sm:hidden">{porcento(daApi(c.destinado), total)}</td>
-                        <td className="valor max-sm:hidden">{reais(daApi(c.retirado))}</td>
                       </tr>
                     )
                   })}
@@ -127,7 +127,7 @@ export function Resumo({ dados, ir }: TelaProps) {
         <section className="painel flex flex-wrap items-center justify-between gap-3"><Janela volta />
           <div className="min-w-0 flex-1 basis-72">
             <h2 className="titulo">{recomendacoes[0].titulo}</h2>
-            <p className="text-apoio">{recomendacoes[0].justificativa}</p>
+            <p className="text-apoio">{recomendacoes[0].acao}</p>
           </div>
           <GlassButton material="tinted" className={PRINCIPAL} onClick={() => ir('planejar')}>
             {recomendacoes.length > 1 ? `Ver ${recomendacoes.length} sugestões` : 'Ver sugestão'}

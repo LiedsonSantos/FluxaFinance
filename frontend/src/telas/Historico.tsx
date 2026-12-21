@@ -37,14 +37,13 @@ export function Historico({ dados }: TelaProps) {
         <h2 className="titulo mb-4">Desde o começo</h2>
         <dl className="grid grid-cols-2 gap-5 lg:grid-cols-4">
           <Numero rotulo="Distribuído" valor={reais(distribuido)} forca={forcaDoValor(distribuido, maiorTotal)} />
-          <Numero rotulo="Guardado por fora" valor={reais(porFora)} forca={forcaDoValor(porFora, maiorTotal)} nota="Entradas sem distribuição" />
-          <Numero rotulo="Gasto ou retirado" valor={reais(gasto)} forca={forcaDoValor(gasto, maiorTotal)} />
-          <Numero rotulo="Saldo nos cofres" valor={reais(daApi(acumulado.saldoCofres))} nota="Transferências não somam" />
+          <Numero rotulo="Guardado por fora" valor={reais(porFora)} forca={forcaDoValor(porFora, maiorTotal)} />
+          <Numero rotulo="Saiu dos cofres" valor={reais(gasto)} forca={forcaDoValor(gasto, maiorTotal)} />
+          <Numero rotulo="Saldo nos cofres" valor={reais(daApi(acumulado.saldoCofres))} />
         </dl>
       </section>
       <section className="painel"><Janela volta />
-        <h2 className="titulo">Entradas e saídas</h2>
-        <p className="mb-4 text-[15px] text-apoio">O que foi para os cofres e o que foi gasto ou retirado. Transferências entre cofres não contam.</p>
+        <h2 className="titulo mb-4">Entradas e saídas dos cofres</h2>
         <div data-fixo="" className="grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,26rem)]">
           <GraficoFluxo dias={dias} meses={nomes} mes={mes} aoEscolher={setMes} />
           <Calendario dias={dias} meses={nomes} mes={mes} aoMudar={setMes} />

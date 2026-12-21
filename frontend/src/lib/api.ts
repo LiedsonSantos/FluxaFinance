@@ -40,14 +40,11 @@ export type Movimentacao = {
   id: number; valor: number; tipo: 'ENTRADA' | 'RETIRADA'; origem: string; descricao: string; dataHora: string
 }
 export type Proposta = {
+  valorDisponivel: number
+  totalSugerido: number
   itens: { categoriaId: number; valorSugerido: number; justificativa: string }[]; criterios: string[]; saldoRestante: number
 }
-export type Recomendacao = { tipo: string; titulo: string; justificativa: string; dados: { rotulo: string; valor: string }[]; impacto: string | null }
-export type Projecao = {
-  saldoAtual: number; valorMeta: number | null; contribuicaoAtual: number; contribuicaoSimulada: number
-  pontos: { mes: string; saldoAtual: number; saldoSimulado: number }[]
-  metaAtingidaAtual: string | null; metaAtingidaSimulada: string | null; premissas: string[]
-}
+export type Recomendacao = { tipo: string; titulo: string; justificativa: string; dados: { rotulo: string; valor: string }[]; acao: string; impacto: string | null }
 export type CategoriaExcluida = {
   id: number; nome: string; valorMeta: number | null; excluidaEm: string; motivoExclusao: 'EXCLUSAO_MANUAL' | 'META_CONCLUIDA'; cofreId: number
 }

@@ -38,15 +38,22 @@ export function Planilha({ dados, recarregar, ir }: TelaProps) {
   // Itens cuja categoria já foi encerrada continuam na distribuição, com o valor travado.
   const encerradas = (editando?.itens ?? []).filter((i) => !ativas.some((c) => c.id === i.categoriaIdHistorico))
   const linhas = [
-    ...ativas.map((c) => ({ id: c.id, nome: c.nome, tipo: c.tipo, travada: false })),
-    ...encerradas.map((i) => ({ id: i.categoriaIdHistorico, nome: i.categoriaNome, tipo: null, travada: true })),
+    ...ativas.map((c) => ({ id: c.id, nome: c.nome, tipo: c.tipo, fixo: c.custoFixo, travada: false })),
+    ...encerradas.map((i) => ({ id: i.categoriaIdHistorico, nome: i.categoriaNome, tipo: null, fixo: false, travada: true })),
   ]
-  // Numa distribuição nova, cada custo fixo já vem com o que falta neste mês; digitar por cima vale mais.
+  // A planilha começa zerada: os valores vêm de quem digita ou do botão de sugestão. O que falta nos custos fixos só vira nota.
   const fixos = editando ? {} : faltaDosFixos(ativas, dados.meses.at(-1)!)
-  const valorDe = (id: number) => (valores[id] === undefined ? fixos[id] ?? 0 : valores[id])
+  const valorDe = (id: number) => (valores[id] === undefined ? 0 : valores[id])
   const total = linhas.reduce((s, l) => s + (valorDe(l.id) ?? 0), 0)
   const invalido = disponivel === null || linhas.some((l) => valorDe(l.id) === null)
   const resto = (disponivel ?? 0) - total
+
+  // A explicação só vale para o que foi sugerido: some de uma linha alterada à mão, e de todas quando muda o valor a distribuir.
+  const proposta = sugestao && daApi(sugestao.proposta.valorDisponivel) === disponivel ? sugestao.proposta : null
+  const motivoDe = (id: number) => {
+    const item = proposta?.itens.find((i) => i.categoriaId === id)
+    return item && daApi(item.valorSugerido) === valorDe(id) ? item.justificativa : undefined
+  }
 
   const limpar = () => {
     setEditando(null)
@@ -135,23 +142,26 @@ export function Planilha({ dados, recarregar, ir }: TelaProps) {
                 </GlassButton>
               )}
             </div>
-            {sugestao && (
-              <details className="mt-4 text-[15px]">
+            {sugestao && (!proposta || !daApi(proposta.totalSugerido)) && (
+              <p role="status" className="mt-4 text-[15px]">{proposta ? 'Os planos do mês já estão completos.' : 'O valor mudou. Sugira de novo.'}</p>
+            )}
+            {proposta && (
+              <details className="mt-2 text-[15px]">
                 <summary className="cursor-pointer font-medium">Como a sugestão foi feita</summary>
-                <ul className="mt-2 list-disc space-y-1 pl-5 text-apoio">{sugestao.proposta.criterios.map((c) => <li key={c}>{c}</li>)}</ul>
+                <ul className="mt-2 list-disc space-y-1 pl-5 text-apoio">{proposta.criterios.map((c) => <li key={c}>{c}</li>)}</ul>
               </details>
             )}
             <table className="tabela mt-6">
               <thead><tr><th>Categoria</th><th className="valor max-sm:hidden">Parte</th><th className="valor">Valor</th></tr></thead>
               <tbody>
                 {linhas.map((l) => {
-                  const nota = l.travada ? 'Categoria encerrada: este valor não muda.' : sugestao?.proposta.itens.find((i) => i.categoriaId === l.id)?.justificativa
-                    ?? (fixos[l.id] === undefined ? undefined : fixos[l.id] ? 'Custo fixo' : 'Custo fixo, já separado neste mês')
+                  const nota = l.travada ? 'Categoria encerrada: este valor não muda.' : motivoDe(l.id)
+                    ?? (fixos[l.id] === undefined ? undefined : fixos[l.id] ? 'Custo fixo' : 'Custo fixo, já destinado')
                   const valor = valorDe(l.id)
                   return (
                     <tr key={l.id}>
                       <td>
-                        <span className="flex items-center gap-2"><Marca tipo={l.tipo} />{l.nome}</span>
+                        <span className="flex items-center gap-2"><Marca tipo={l.tipo} fixo={l.fixo} />{l.nome}</span>
                         {nota && <p className="mt-0.5 pl-[18px] text-[13px] text-apoio">{nota}</p>}
                       </td>
                       <td className="valor max-sm:hidden">{porcento(valor ?? 0, disponivel ?? 0)}</td>
