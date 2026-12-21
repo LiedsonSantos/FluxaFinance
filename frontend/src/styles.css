@@ -128,6 +128,8 @@
    Ela rola com a página: fixa, obrigava o navegador a repintar a tela inteira a cada passo da rolagem. A imagem é espelhada na metade, então se repete sem emenda.
    A imagem sobra 7,5vw de cada lado, e o maior deslocamento é de 4vw. */
 .paisagem { position: absolute; inset: 0 -5vw; z-index: -1; pointer-events: none; background: var(--arte) center top / max(115vw, 165lvh) auto repeat-y; transform: translateX(calc(var(--aba, 0) * -2vw)); transition: transform 0.9s cubic-bezier(0.22, 0.8, 0.24, 1); }
+/* As moedas (moedas/campo.ts): na frente da paisagem e atrás de tudo mais, presas à janela. Andam menos que o fundo entre as abas: estão longe, mas não tanto. */
+.moedas { position: fixed; inset: 0; width: 100vw; height: 100lvh; z-index: -1; pointer-events: none; transform: translateX(calc(var(--aba, 0) * -1vw)); transition: transform 0.9s cubic-bezier(0.22, 0.8, 0.24, 1); }
 /* O anel de foco dos componentes de vidro também em preto e branco. */
 :focus-visible { --tw-ring-color: var(--tinta) !important; }
 
@@ -180,6 +182,7 @@ nav[aria-label='Principal'] { view-transition-name: abas; }
   .surge, .em-sequencia > * { animation: none; }
   .abre, .abre > * { transition-duration: 0.01ms; }
   .paisagem { transform: none; transition: none; }
+  .moedas { transform: none; transition: none; }
 }
 
 /* Aba lateral (Configuracoes.tsx): o diálogo da biblioteca, preso à direita e da altura da tela. */

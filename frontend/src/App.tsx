@@ -7,6 +7,7 @@ import { GlassToaster } from '@/components/liquid-glass/glass-toast'
 import { Configuracoes } from './Configuracoes'
 import { Entrada } from './Entrada'
 import { Janela } from './Janela'
+import { Moedas, BotaoMoedas } from './moedas/Moedas'
 import { api, consultarEstado, sair, temSessao, type Acumulado, type Categoria, type CategoriaExcluida, type Dia, type Mes, type Recomendacao } from './lib/api'
 import { explodir, prepararOnda } from './lib/onda'
 import { trocarTema, useEscuro } from './lib/tema'
@@ -150,12 +151,14 @@ function Painel({ iniciais }: { iniciais: Dados | null }) {
   return (
     <div>
       <Paisagem aba={posicao(tela) - (TELAS.length - 1) / 2} />
+      {dados && <Moedas saldo={Number(dados.acumulado.saldoCofres)} aba={posicao(tela) - (TELAS.length - 1) / 2} />}
       <header id="topo" className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 pt-5 sm:px-6">
         <div>
           <span className="grande block text-2xl">FluxaFinance</span>
           {teste && <span className="block text-[13px] font-medium">Teste: nada é salvo</span>}
         </div>
         <div className="flex gap-2">
+          <BotaoMoedas />
           <BotaoTema />
           <GlassButton size="lg" aria-label="Configurações" aria-haspopup="dialog" className="w-12 !px-0" icon={<HugeiconsIcon icon={Settings01Icon} />}
             onClick={(e) => explodir(e.currentTarget, () => flushSync(() => setConfigurando(true)), true)} />
