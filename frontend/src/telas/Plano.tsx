@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { GlassButton, GlassCounter, GlassTabs } from '@/components/liquid-glass'
+import { GlassButton, GlassTabs } from '@/components/liquid-glass'
 import { RangeSlider } from '@/components/liquid-glass/controls/RangeSlider'
 import type { TelaProps } from '../App'
 import { GraficoSobra } from '../graficos'
@@ -83,7 +83,8 @@ export function Plano({ dados, recarregar }: Pick<TelaProps, 'dados' | 'recarreg
               <div className="flex flex-wrap items-start justify-between gap-4">
                 <div>
                   <h2 className="text-[15px] font-medium">{titulo}</h2>
-                  <p className="grande mt-1 text-4xl sm:text-5xl"><GlassCounter value={(Math.abs(sobra) * meses) / 100} locales="pt-BR" format={{ style: 'currency', currency: 'BRL' }} follow /></p>
+                  {/* Texto simples: com os controles mudando o valor a cada movimento, os dígitos que rolam ficavam borrados o tempo todo. */}
+                  <p className="grande numeros mt-1 text-4xl sm:text-5xl">{reais(Math.abs(sobra) * meses)}</p>
                   <p className="mt-1 text-[15px]">Entram {reais(entra)} e saem {reais(sai)} por mês</p>
                   <p className="text-[15px] font-medium" aria-live="polite">{sobra < 0 ? 'Falta' : 'Sobra'} no mês <strong className="numeros font-semibold">{reais(Math.abs(sobra))}</strong></p>
                 </div>

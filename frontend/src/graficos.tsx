@@ -283,7 +283,7 @@ export function GraficoSobra({ hoje, meses, sobra, guardar, maximo }: { hoje: st
             // A fresta de 2 px entre o guardado e o livre, na cor do fundo: separa as duas partes sem desenhar borda.
             const temLivre = livre > 0 && ht - hg > 4
             return (
-              <g key={mes} opacity={ativo === null || ativo === i ? 1 : 0.45} style={{ transition: 'opacity 0.2s' }}>
+              <g key={mes} opacity={ativo === null || ativo === i ? 1 : 0.75}>
                 {temLivre && <path d={coluna(x, base - ht, barra, ht - hg - (hg ? 2 : 0))} fill={`url(#${id}-cor)`} fillOpacity={0.35} />}
                 {hg > 0 && <path d={coluna(x, base - hg, barra, hg)} fill={`url(#${id}-cor)`} />}
                 {falta && <path d={coluna(x, base - ht, barra, ht)} fill={`url(#${id}-cor)`} />}
