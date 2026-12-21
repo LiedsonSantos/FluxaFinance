@@ -3,6 +3,8 @@
  * (o desvio 1 - sqrt((2 - x)x) perto da borda) segue o contorno das letras: o meio é plano e deixa ver a paisagem, a borda a entorta.
  * Um só contexto WebGL desenha todos os números, cada um copiado para o canvas dele.
  */
+import { temaAtual } from './lib/tema'
+
 const VERTICE = `#version 300 es
 in vec2 p; void main() { gl_Position = vec4(p, 0.0, 1.0); }`
 
@@ -208,7 +210,7 @@ export function vidrar(alvo: HTMLElement, canvas: HTMLCanvasElement) {
   const c2 = canvas.getContext('2d')
   if (!g || !c2) return null
   const { gl, em, tela } = g
-  const calma = matchMedia('(prefers-reduced-motion: reduce)'), escuro = matchMedia('(prefers-color-scheme: dark)')
+  const calma = matchMedia('(prefers-reduced-motion: reduce)'), escuro = { get matches() { return temaAtual() === 'escuro' } }
   const antes = gl.createTexture(), depois = gl.createTexture()
   const luz = { x: 0, y: 0 }
   let texto = '', chave = '', forca = 0, passo = 1, quadro = 0, vivo = true
@@ -327,7 +329,7 @@ export function vidrar(alvo: HTMLElement, canvas: HTMLCanvasElement) {
   const inclinar = (e: Event) => { Object.assign(luz, (e as CustomEvent<{ x: number; y: number }>).detail); pedir() }
   const cartao = alvo.closest('[data-glass-host], .painel')
   addEventListener('resize', redimensionar)
-  escuro.addEventListener('change', trocarArte)
+  addEventListener('fluxa-tema', trocarArte)
   cartao?.addEventListener('glass-measure', pedir)
   cartao?.addEventListener('fluxa-inclina', inclinar)
   void trocarArte()
@@ -338,7 +340,7 @@ export function vidrar(alvo: HTMLElement, canvas: HTMLCanvasElement) {
       cancelAnimationFrame(quadro)
       cancelAnimationFrame(derreter)
       removeEventListener('resize', redimensionar)
-      escuro.removeEventListener('change', trocarArte)
+      removeEventListener('fluxa-tema', trocarArte)
       cartao?.removeEventListener('glass-measure', pedir)
       cartao?.removeEventListener('fluxa-inclina', inclinar)
       gl.deleteTexture(antes)

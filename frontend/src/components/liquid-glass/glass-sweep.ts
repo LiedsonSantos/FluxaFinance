@@ -889,7 +889,11 @@ function turnBehindWave({ point, keep, under, span, above, work, change, S, from
     )
   }
 
+  let ended = false
   const finish = () => {
+    if (ended) return
+    ended = true
+    if (cutShort === cut) cutShort = null
     lean?.end()
     lean = null
     sunk.end()
@@ -910,12 +914,15 @@ function turnBehindWave({ point, keep, under, span, above, work, change, S, from
     // The work failed: the page is let go and nothing turns.
     finish,
   )
+  // A press that comes while the wave is still crossing ends it here, so the next turn plays (see `cutShort`).
+  const cut = () => phase === 'run' && (finish(), true)
+  cutShort = cut
 
   /** The farthest corner of what the ring came out from under, from the ring's middle (CSS px). */
   const farthest = over ? Math.max(...[over.left, over.right].flatMap((x) => [over.top, over.bottom].map((y) => Math.hypot(x - (over.left + over.width / 2), y - (over.top + over.height / 2))))) : 0
 
   engine.drive(() => {
-    if (!playing) return false
+    if (!playing || ended) return false
     const time = performance.now()
     let { gather, haze } = now
     if (plain && phase === 'snap') {
@@ -1083,6 +1090,12 @@ function veilOf({ zone, along, lag, center, sideways, far }: { zone: number; alo
 }
 
 let playing = false
+/**
+ * Ends the turn on the screen, if the page has already turned and only the wave is left to cross
+ * it: a second press then gets a turn of its own instead of none. (Added for FluxaFinance: a theme
+ * toggled back right away changed at once, with no wave.) Before the page has turned, nothing is cut.
+ */
+let cutShort: (() => boolean) | null = null
 
 /** Whether a sweep can play here and now: not on a hidden page, not under reduced motion, and with view transitions. */
 const canSweep = () => typeof document !== 'undefined' && !document.hidden && typeof document.startViewTransition === 'function' && !matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -1185,6 +1198,7 @@ export function sweepPage({ at: point, keep, under = keep, span, above, tune, wo
   // A slide may have the page leaning already: that lean is this sweep's from here on.
   const taken = pulled
   pulled = null
+  if (playing) cutShort?.()
   const engine = canSweep() && !playing ? getGlassEngine() : null
   // The wave, where it can be drawn (WebGL2); the band where it cannot.
   const w = engine && S.look === 'wave' ? waveOf() : null
@@ -1460,7 +1474,11 @@ export function sweepPage({ at: point, keep, under = keep, span, above, tune, wo
     )
   }
 
+  let ended = false
   const finish = () => {
+    if (ended) return
+    ended = true
+    if (cutShort === cut) cutShort = null
     lean?.end()
     lean = null
     sunk.end()
@@ -1482,9 +1500,12 @@ export function sweepPage({ at: point, keep, under = keep, span, above, tune, wo
     // The work failed: the page is let go and nothing turns.
     finish,
   )
+  // A press that comes while the wave is still crossing ends it here, so the next turn plays (see `cutShort`).
+  const cut = () => phase === 'run' && (finish(), true)
+  cutShort = cut
 
   engine.drive(() => {
-    if (!playing) return false
+    if (!playing || ended) return false
     const time = performance.now()
     let { gather, haze, progress, strength } = now
     /** The crest that leaves the slide: how far out it is, as a share of the lean's field, and how strong. */

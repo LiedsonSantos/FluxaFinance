@@ -11,11 +11,11 @@ import { GlassSelect } from '@/components/liquid-glass/glass-select'
 import { lerDinheiro, luzDoValor, paraCampo, type Centavos } from './lib/dinheiro'
 import { api, tipoDe, type Tipo } from './lib/api'
 import { vidrar } from './vidro'
+import { useEscuro } from './lib/tema'
 
 const entrada = 'h-11 w-full rounded-full bg-current/8 px-4 text-base outline-offset-2 placeholder:opacity-60 disabled:opacity-50'
 // Tingido: não relê a página atrás a cada campo, o que travava a abertura das janelas.
 const CAMPO = 'w-full bg-white text-black dark:bg-[#141416] dark:text-white'
-export const ESCURO = matchMedia('(prefers-color-scheme: dark)').matches
 
 type CampoProps = { rotulo: string; dica?: string; aoMudar?: (v: string) => void } & Omit<ComponentProps<typeof GlassInput>, 'size' | 'onValueChange' | 'className'>
 
@@ -120,9 +120,10 @@ export function Abre({ aberto, children }: { aberto: boolean; children: ReactNod
 }
 
 export function Chave({ rotulo, ligada, aoMudar, disabled }: { rotulo: string; ligada: boolean; aoMudar: (v: boolean) => void; disabled?: boolean }) {
+  const escuro = useEscuro()
   return (
     <div data-fixo="" className="px-1">
-      <Switch label={rotulo} checked={ligada} disabled={disabled} theme={ESCURO ? 'dark' : 'light'} color={ESCURO ? '#8e8e93' : '#000000'} onChange={aoMudar} />
+      <Switch label={rotulo} checked={ligada} disabled={disabled} theme={escuro ? 'dark' : 'light'} color={escuro ? '#8e8e93' : '#000000'} onChange={aoMudar} />
     </div>
   )
 }
@@ -344,7 +345,8 @@ export const VIDRO: GlassOptics = {
  * O desfoque é maior e todo fosco, porque atrás deles há texto, e não apenas a paisagem. No escuro a cobertura sobe um pouco: com menos, o texto
  * claro some quando a janela cai sobre uma área branca da página.
  */
-export const JANELA: { tint: number; blur: number; optics: GlassOptics } = { tint: 0.32, blur: 14, optics: { ...VIDRO, frostMix: 1, dark: { ...VIDRO.dark, tint: 0.44 } } }
+/** Janelas e notificações. No tema claro, o tom é o cinza 4 da Apple, um pouco mais escuro que o branco da página; no escuro, preto. */
+export const JANELA: { tint: number; blur: number; optics: GlassOptics } = { tint: 0.32, blur: 14, optics: { ...VIDRO, frostMix: 1, tintColor: '#c7c7cc', dark: { ...VIDRO.dark, tint: 0.44, tintColor: '#000000' } } }
 
 /** O cinza padrão das abas fica abaixo de 4,5:1 sobre o vidro. */
 export const ROTULOS = '[&_[aria-checked=false]]:text-[#3a3a3c]! dark:[&_[aria-checked=false]]:text-[#d1d1d6]!'

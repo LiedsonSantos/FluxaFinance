@@ -2,7 +2,7 @@
 @import '@fontsource-variable/inter/opsz.css';
 
 /* Branco, preto e os cinzas entre eles; cor só no dinheiro que entra (--ganho) ou sai (--perda) e nas categorias:
-   branco para despesas, verdes para o que se guarda (objetivos e reservas), laranja para custos fixos e cinza para o Saldo livre. O tema segue o sistema operacional. */
+   branco para despesas, verdes para o que se guarda (objetivos e reservas), laranja para custos fixos e cinza para o Saldo livre. O tema segue o sistema operacional até a pessoa escolher outro no botão do topo (data-theme no <html>). */
 :root {
   --arte: url('./fundo/claro.webp');
   --fundo: #ffffff;
@@ -22,8 +22,9 @@
   --ganho: #2c714c;
   --perda: #a5444a;
 }
-@media (prefers-color-scheme: dark) {
-  :root {
+@custom-variant dark (&:where([data-theme=dark], [data-theme=dark] *));
+:root[data-theme=dark] {
+  & {
     --arte: url('./fundo/escuro.webp');
     --fundo: #000000;
     --superficie: #1c1c1e;
@@ -99,7 +100,7 @@
   background: linear-gradient(to top, color-mix(in oklab, var(--cor) calc(var(--forca) * 0.38), transparent), color-mix(in oklab, var(--cor) calc(var(--forca) * 0.14), transparent) calc(var(--forca) * 0.5), transparent);
   box-shadow: inset 1.2px 1.2px 0.6px -0.3px var(--luz), inset -1px -1px 0.8px -0.5px var(--luz), inset 0 0 0 1px var(--linha);
 }
-@media (prefers-color-scheme: dark) { .dia:is(.entra, .sai) { --luz: color-mix(in srgb, #ffffff calc(var(--forca) * 0.5), transparent); } }
+[data-theme=dark] { .dia:is(.entra, .sai) { --luz: color-mix(in srgb, #ffffff calc(var(--forca) * 0.5), transparent); } }
 /* Linha de movimentação com a luz do valor atrás do número. Some aos poucos nos quatro lados: na horizontal pelo gradiente, na vertical pela máscara. */
 .brilho { position: relative; isolation: isolate; }
 .brilho::before { content: ''; position: absolute; inset: 0; z-index: -1; pointer-events: none;
