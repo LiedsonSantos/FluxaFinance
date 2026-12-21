@@ -8,8 +8,9 @@ import { Configuracoes } from './Configuracoes'
 import { Entrada } from './Entrada'
 import { Janela } from './Janela'
 import { api, consultarEstado, sair, temSessao, type Acumulado, type Categoria, type CategoriaExcluida, type Dia, type Mes, type Recomendacao } from './lib/api'
-import { explodir } from './lib/onda'
+import { explodir, prepararOnda } from './lib/onda'
 import { JANELA, PRINCIPAL, ROTULOS, VIDRO } from './ui'
+import { prepararVidro } from './vidro'
 import { Cofres } from './telas/Cofres'
 import { Historico } from './telas/Historico'
 import { Planejar } from './telas/Planejar'
@@ -17,6 +18,15 @@ import { Planilha } from './telas/Planilha'
 import { Resumo } from './telas/Resumo'
 
 export type Dados = { categorias: Categoria[]; meses: Mes[]; acumulado: Acumulado; recomendacoes: Recomendacao[]; excluidas: CategoriaExcluida[]; dias: Dia[] }
+/** Tudo o que o painel mostra. Com `token`, busca antes de a sessão abrir. */
+async function carregarDados(token?: string): Promise<Dados> {
+  const ler = <T,>(rota: string) => api<T>(rota, 'GET', undefined, token ? { Authorization: `Bearer ${token}` } : undefined)
+  const [categorias, meses, acumulado, recomendacoes, excluidas, dias] = await Promise.all([
+    ler<Categoria[]>('/categorias'), ler<Mes[]>('/meses?quantidade=12'), ler<Acumulado>('/meses/acumulado'),
+    ler<Recomendacao[]>('/planejamento/recomendacoes'), ler<CategoriaExcluida[]>('/historico/categorias'), ler<Dia[]>('/meses/dias?quantidade=12'),
+  ])
+  return { categorias, meses, acumulado, recomendacoes, excluidas, dias }
+}
 export type TelaProps = { dados: Dados; recarregar: () => Promise<void>; ir: (tela: Tela) => void }
 
 const TELAS = [
@@ -62,22 +72,34 @@ function Paisagem({ aba = 0 }: { aba?: number }) {
 
 export function App() {
   const [logado, setLogado] = useState(temSessao)
+  // Os dados que a entrada já buscou: o painel nasce pronto atrás da onda. Chegando no meio dela, eles a interromperiam.
+  const iniciais = useRef<Dados | null>(null)
+  const antesDeAbrir = useCallback(async (token: string) => { iniciais.current = await carregarDados(token).catch(() => null) }, [])
   useEffect(() => {
-    const mudou = () => setLogado(temSessao())
+    // A onda só depois da animação de entrada da página, para não travá-la.
+    let cancelar = () => {}
+    const espera = setTimeout(() => { cancelar = prepararOnda(); prepararVidro() }, 1200)
+    return () => { clearTimeout(espera); cancelar() }
+  }, [])
+  useEffect(() => {
+    const mudou = () => {
+      if (!temSessao()) iniciais.current = null
+      setLogado(temSessao())
+    }
     addEventListener('fluxa-sessao', mudou)
     return () => removeEventListener('fluxa-sessao', mudou)
   }, [])
   return (
     <>
-      {logado ? <Painel /> : <><Paisagem /><Entrada /></>}
+      {logado ? <Painel iniciais={iniciais.current} /> : <><Paisagem /><Entrada antesDeAbrir={antesDeAbrir} /></>}
       <GlassToaster {...JANELA} title="Notificações" labels={{ less: 'Mostrar menos', clear: 'Limpar' }} />
     </>
   )
 }
 
-function Painel() {
+function Painel({ iniciais }: { iniciais: Dados | null }) {
   const [tela, setTela] = useState(telaDaUrl)
-  const [dados, setDados] = useState<Dados | null>(null)
+  const [dados, setDados] = useState(iniciais)
   const [erro, setErro] = useState('')
   const [teste, setTeste] = useState(false)
   const [configurando, setConfigurando] = useState(false)
@@ -94,14 +116,11 @@ function Painel() {
     addEventListener('hashchange', mudou)
     return () => removeEventListener('hashchange', mudou)
   }, [])
-  const carregado = useRef(false)
+  const carregado = useRef(iniciais !== null)
   const recarregar = useCallback(async () => {
     try {
-      const [categorias, meses, acumulado, recomendacoes, excluidas, dias] = await Promise.all([
-        api<Categoria[]>('/categorias'), api<Mes[]>('/meses?quantidade=12'), api<Acumulado>('/meses/acumulado'),
-        api<Recomendacao[]>('/planejamento/recomendacoes'), api<CategoriaExcluida[]>('/historico/categorias'), api<Dia[]>('/meses/dias?quantidade=12'),
-      ])
-      const mostrar = () => { setDados({ categorias, meses, acumulado, recomendacoes, excluidas, dias }); setErro('') }
+      const novos = await carregarDados()
+      const mostrar = () => { setDados(novos); setErro('') }
       if (carregado.current) mostrar()
       else trocar(mostrar)
       carregado.current = true
@@ -109,7 +128,7 @@ function Painel() {
       setErro((e as Error).message)
     }
   }, [])
-  useEffect(() => void recarregar(), [recarregar])
+  useEffect(() => { if (!carregado.current) void recarregar() }, [recarregar])
   // Uma peça de vidro que flutua: o conteúdo rola por baixo e aparece curvado nas bordas.
   const abas = (size: 'md' | 'lg', className = '') => (
     <GlassCard tint={0.72} blur={3} optics={VIDRO} className="rounded-full p-1">
