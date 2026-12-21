@@ -1,5 +1,5 @@
 import { useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
-import { fluxoDoMes, mesCurto, nomeMes, TIPOS, type Dia, type Mes } from './lib/api'
+import { fluxoDoMes, mesCurto, nomeMes, TIPOS_E_LIVRE, type Dia, type Mes } from './lib/api'
 import { daApi, forcaDoValor, luzDoValor, reais } from './lib/dinheiro'
 import { somarMeses } from './lib/plano'
 import { GlassCard } from '@/components/liquid-glass'
@@ -77,7 +77,7 @@ export function GraficoMeses({ meses, dias }: { meses: Mes[]; dias: Dia[] }) {
   const maiorSaldo = Math.max(...saldos.map(Math.abs))
   const [ref, largura] = useLargura()
   const [ativo, setAtivo] = useState<number | null>(null)
-  const colunas = meses.map((m) => TIPOS.map((t) => m.categorias.filter((c) => c.tipo === t.valor).reduce((s, c) => s + daApi(c.destinado), 0)))
+  const colunas = meses.map((m) => TIPOS_E_LIVRE.map((t) => m.categorias.filter((c) => c.tipo === t.valor).reduce((s, c) => s + daApi(c.destinado), 0)))
   const marcas = escala(Math.max(...colunas.map((c) => c.reduce((a, b) => a + b, 0))))
   const y = (v: number) => BASE - (v / marcas.at(-1)!) * (BASE - TOPO)
   const faixa = (largura - ESQUERDA) / meses.length
@@ -86,7 +86,7 @@ export function GraficoMeses({ meses, dias }: { meses: Mes[]; dias: Dia[] }) {
   return (
     <figure>
       <ul className="mb-3 flex flex-wrap gap-x-4 gap-y-1 text-[13px] text-apoio">
-        {TIPOS.map((t) => (
+        {TIPOS_E_LIVRE.map((t) => (
           <li key={t.valor} className="flex items-center gap-1.5">
             <span className="size-3 rounded-sm border border-tinta" style={{ background: t.cor }} />
             {t.plural}
@@ -108,7 +108,7 @@ export function GraficoMeses({ meses, dias }: { meses: Mes[]; dias: Dia[] }) {
                 onFocus={() => setAtivo(i)}
                 onBlur={() => setAtivo(null)}
                 onPointerEnter={() => setAtivo(i)}
-                aria-label={`${nomeMes(meses[i].mes)}: ${TIPOS.map((t, j) => `${t.plural} ${reais(valores[j])}`).join(', ')}, ${saldos[i] < 0 ? 'faltou' : 'sobrou'} ${reais(Math.abs(saldos[i]))}`}
+                aria-label={`${nomeMes(meses[i].mes)}: ${TIPOS_E_LIVRE.map((t, j) => `${t.plural} ${reais(valores[j])}`).join(', ')}, ${saldos[i] < 0 ? 'faltou' : 'sobrou'} ${reais(Math.abs(saldos[i]))}`}
               >
                 <rect x={ESQUERDA + faixa * i} y={TOPO} width={faixa} height={ALTURA - TOPO} fill="transparent" />
                 <Brilho x={ESQUERDA + faixa * i} w={faixa} a={BASE} b={y(valores.reduce((s, v) => s + v, 0))} forca={luzDoValor(saldos[i], maiorSaldo)} cor={saldos[i] < 0 ? 'var(--perda)' : 'var(--ganho)'} />
@@ -118,7 +118,7 @@ export function GraficoMeses({ meses, dias }: { meses: Mes[]; dias: Dia[] }) {
                   const pe = y(antes)
                   const h = Math.max(pe - y(antes + v) - (j === ultimo ? 0 : 2), 1)
                   const r = j === ultimo ? Math.min(4, h) : 0
-                  return <path key={j} fill={TIPOS[j].cor} stroke="var(--tinta)" strokeWidth="0.75" d={`M${x} ${pe}V${pe - h + r}q0 ${-r} ${r} ${-r}H${x + barra - r}q${r} 0 ${r} ${r}V${pe}Z`} />
+                  return <path key={j} fill={TIPOS_E_LIVRE[j].cor} stroke="var(--tinta)" strokeWidth="0.75" d={`M${x} ${pe}V${pe - h + r}q0 ${-r} ${r} ${-r}H${x + barra - r}q${r} 0 ${r} ${r}V${pe}Z`} />
                 })}
                 {(meses.length - 1 - i) % intervalo === 0 && (
                   <text x={x + barra / 2} y={ALTURA - 10} textAnchor="middle" fontSize="12" fill="var(--apoio)">
@@ -130,7 +130,7 @@ export function GraficoMeses({ meses, dias }: { meses: Mes[]; dias: Dia[] }) {
           })}
         </svg>
         {ativo !== null && (
-          <Dica x={ESQUERDA + faixa * (ativo + 0.5)} largura={largura} titulo={nomeMes(meses[ativo].mes)} linhas={[...TIPOS.map((t, j): [ReactNode, number] => [t.plural, colunas[ativo][j]]), [saldos[ativo] < 0 ? 'Faltou' : 'Sobrou', Math.abs(saldos[ativo])]]} />
+          <Dica x={ESQUERDA + faixa * (ativo + 0.5)} largura={largura} titulo={nomeMes(meses[ativo].mes)} linhas={[...TIPOS_E_LIVRE.map((t, j): [ReactNode, number] => [t.plural, colunas[ativo][j]]), [saldos[ativo] < 0 ? 'Faltou' : 'Sobrou', Math.abs(saldos[ativo])]]} />
         )}
       </div>
     </figure>

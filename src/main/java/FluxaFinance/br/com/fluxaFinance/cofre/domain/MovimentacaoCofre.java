@@ -44,6 +44,9 @@ public class MovimentacaoCofre {
         return origem == OrigemMovimentacao.MANUAL && tipo == TipoMovimentacao.ENTRADA && !SALDO_ANTERIOR.equals(descricao);
     }
 
+    /** Positivo quando entra no cofre, negativo quando sai. */
+    public BigDecimal getValorComSinal() { return tipo == TipoMovimentacao.ENTRADA ? valor : valor.negate(); }
+
     public Integer getId() { return id; }
     public void setId(Integer id) { this.id = id; }
     public BigDecimal getValor() { return valor; }

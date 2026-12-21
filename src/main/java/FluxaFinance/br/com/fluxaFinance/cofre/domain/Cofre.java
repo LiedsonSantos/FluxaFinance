@@ -3,12 +3,15 @@ package FluxaFinance.br.com.fluxaFinance.cofre.domain;
 import FluxaFinance.br.com.fluxaFinance.categoria.domain.CategoriaPadrao;
 import jakarta.persistence.*;
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 
 @Entity
 @Table(name = "cofre")
 public class Cofre {
+    public static final BigDecimal CDI_PADRAO = new BigDecimal("102");
+
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Integer id;
@@ -18,6 +21,11 @@ public class Cofre {
     @Column(nullable = false, precision = 19, scale = 2)
     private BigDecimal saldoAtual;
     private Boolean atualizado;
+    /** Quanto do CDI o cofre rende. Zero não rende; nulo é um cofre de antes do rendimento. */
+    @Column(precision = 5, scale = 2)
+    private BigDecimal percentualCdi = CDI_PADRAO;
+    /** Dia da última taxa aplicada. */
+    private LocalDate rendeuAte = LocalDate.now().minusDays(1);
 
     // Protege atualizações concorrentes de saldo contra sobrescrita silenciosa.
     @Version
@@ -42,6 +50,10 @@ public class Cofre {
     public void setVersao(Long versao) { this.versao = versao; }
     public Boolean getAtualizado() { return atualizado; }
     public void setAtualizado(Boolean atualizado) { this.atualizado = atualizado; }
+    public BigDecimal getPercentualCdi() { return percentualCdi; }
+    public void setPercentualCdi(BigDecimal percentualCdi) { this.percentualCdi = percentualCdi; }
+    public LocalDate getRendeuAte() { return rendeuAte; }
+    public void setRendeuAte(LocalDate rendeuAte) { this.rendeuAte = rendeuAte; }
     public BigDecimal getSaldoAtual() { return saldoAtual; }
     public void setSaldoAtual(BigDecimal saldoAtual) { this.saldoAtual = saldoAtual; }
     public List<MovimentacaoCofre> getMovimentacoes() { return movimentacoes; }

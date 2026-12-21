@@ -11,6 +11,7 @@ import FluxaFinance.br.com.fluxaFinance.cofre.domain.Cofre;
 import FluxaFinance.br.com.fluxaFinance.cofre.domain.MovimentacaoCofre;
 import FluxaFinance.br.com.fluxaFinance.cofre.repository.CofreRepository;
 import FluxaFinance.br.com.fluxaFinance.cofre.service.MovimentacaoCofreService;
+import FluxaFinance.br.com.fluxaFinance.cofre.service.RendimentoService;
 import FluxaFinance.br.com.fluxaFinance.exceptions.BusinessRuleException;
 import FluxaFinance.br.com.fluxaFinance.exceptions.ResourceNotFoundException;
 import org.springframework.stereotype.Service;
@@ -18,6 +19,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Optional;
 
 @Service
 public class CategoriaService {
@@ -25,13 +27,15 @@ public class CategoriaService {
     private final CofreRepository cofreRepository;
     private final HistoricoCategoriaRepository historicoRepository;
     private final MovimentacaoCofreService movimentacaoService;
+    private final RendimentoService rendimento;
 
     public CategoriaService(CategoriaPadraoRepository categoriaRepository, CofreRepository cofreRepository,
-                            HistoricoCategoriaRepository historicoRepository, MovimentacaoCofreService movimentacaoService) {
+                            HistoricoCategoriaRepository historicoRepository, MovimentacaoCofreService movimentacaoService, RendimentoService rendimento) {
         this.categoriaRepository = categoriaRepository;
         this.cofreRepository = cofreRepository;
         this.historicoRepository = historicoRepository;
         this.movimentacaoService = movimentacaoService;
+        this.rendimento = rendimento;
     }
 
     @Transactional
@@ -64,6 +68,24 @@ public class CategoriaService {
         validarTipoEPlanejado(tipo, valorPlanejado);
         if (nome == null || nome.isBlank()) throw new BusinessRuleException("O nome da categoria é obrigatório.");
         if (nome.trim().length() > 80) throw new BusinessRuleException("O nome da categoria deve ter no máximo 80 caracteres.");
+        return salvarComCofre(nome, tipo, valorPlanejado);
+    }
+
+    /** A categoria que recebe a sobra das distribuições. Nasce na primeira sobra e depois é sempre a mesma. */
+    @Transactional
+    public CategoriaPadrao obterSaldoLivre() {
+        return buscarSaldoLivre().orElseGet(() -> salvarComCofre("Saldo livre", TipoCategoria.SALDO_LIVRE, null));
+    }
+
+    @Transactional(readOnly = true)
+    public Optional<CategoriaPadrao> buscarSaldoLivre() { return categoriaRepository.findFirstByTipoOrderById(TipoCategoria.SALDO_LIVRE); }
+
+    private static void recusarSaldoLivre(CategoriaPadrao categoria) {
+        if (categoria.getTipo() == TipoCategoria.SALDO_LIVRE)
+            throw new BusinessRuleException("O Saldo livre é mantido pelo FluxaFinance e não pode ser alterado nem excluído.");
+    }
+
+    private CategoriaPadrao salvarComCofre(String nome, TipoCategoria tipo, BigDecimal valorPlanejado) {
         CategoriaPadrao categoria = new CategoriaPadrao();
         categoria.setNome(nome.trim());
         categoria.setTipo(tipo);
@@ -112,6 +134,8 @@ public class CategoriaService {
 
     private void validarTipoEPlanejado(TipoCategoria tipo, BigDecimal valorPlanejado) {
         if (tipo == null) throw new BusinessRuleException("Escolha o tipo da categoria.");
+        if (tipo == TipoCategoria.SALDO_LIVRE)
+            throw new BusinessRuleException("O Saldo livre é criado sozinho quando sobra dinheiro numa distribuição.");
         if (valorPlanejado != null && (valorPlanejado.signum() < 0 || valorPlanejado.stripTrailingZeros().scale() > 2))
             throw new BusinessRuleException("O valor planejado deve ser positivo e ter no máximo duas casas decimais.");
     }
@@ -121,6 +145,7 @@ public class CategoriaService {
         if (novoNome == null || novoNome.isBlank()) throw new BusinessRuleException("O nome da categoria é obrigatório.");
         if (novoNome.trim().length() > 80) throw new BusinessRuleException("O nome da categoria deve ter no máximo 80 caracteres.");
         CategoriaPadrao categoria = buscarCategoriaPorId(id);
+        recusarSaldoLivre(categoria);
         if (categoria.getMetaConcluidaEm() != null)
             throw new BusinessRuleException("Uma categoria com meta concluída não pode ser alterada.");
         categoria.setNome(novoNome.trim());
@@ -144,6 +169,7 @@ public class CategoriaService {
         if (valorMeta.stripTrailingZeros().scale() > 2)
             throw new BusinessRuleException("O valor da meta deve ter no máximo duas casas decimais.");
         CategoriaPadrao categoria = buscarCategoriaPorId(categoriaId);
+        recusarSaldoLivre(categoria);
         if (categoria.getMetaAtingidaEm() != null)
             throw new BusinessRuleException("A meta já foi atingida; não é possível alterar seu valor-alvo.");
         categoria.setValorMeta(valorMeta);
@@ -164,8 +190,10 @@ public class CategoriaService {
     @Transactional
     public void excluirCategoria(Integer categoriaId, Integer categoriaDestinoId) {
         CategoriaPadrao categoria = buscarCategoriaPorId(categoriaId);
+        recusarSaldoLivre(categoria);
         Cofre cofre = cofreRepository.findByCategoriaPadraoId(categoriaId).orElseThrow(() ->
                 new ResourceNotFoundException("Cofre da categoria não encontrado."));
+        rendimento.emDia(cofre);
         BigDecimal saldo = cofre.getSaldoAtual() == null ? BigDecimal.ZERO : cofre.getSaldoAtual();
 
         if (saldo.compareTo(BigDecimal.ZERO) < 0)

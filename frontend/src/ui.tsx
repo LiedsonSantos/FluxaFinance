@@ -80,13 +80,16 @@ export function EntradaDinheiro({ valor, aoMudar, ...resto }: DinheiroProps) {
   )
 }
 
-export function CampoDinheiro({ rotulo, dica, valor, aoMudar, ...resto }: DinheiroProps & { rotulo: string; dica?: string }) {
+/** Valor com a mesma fonte dos números dos cards de categoria. */
+export const Valor = ({ children }: { children: ReactNode }) => <span className="numeros font-semibold">{children}</span>
+
+export function CampoDinheiro({ rotulo, dica, valor, aoMudar, forte, ...resto }: DinheiroProps & { rotulo: string; dica?: string; forte?: boolean }) {
   const id = useId()
   const d = useDinheiro(valor, aoMudar)
   return (
     <div className="flex min-w-0 flex-col gap-1.5">
       <label htmlFor={id} className="px-1 text-sm font-medium">{rotulo}</label>
-      <GlassInput id={id} size="lg" material="tinted" className={CAMPO} inputClassName="numeros" start="R$" clearLabel="Limpar" value={d.texto} onValueChange={d.digitar} {...d.campo} {...resto} />
+      <GlassInput id={id} size="lg" material="tinted" className={CAMPO} inputClassName={forte ? 'numeros font-semibold' : 'numeros'} start="R$" clearLabel="Limpar" value={d.texto} onValueChange={d.digitar} {...d.campo} {...resto} />
       {valor === null ? <p className="px-1 text-[13px] text-erro">Use o formato 1.234,56.</p> : dica && <p className="px-1 text-[13px] opacity-80">{dica}</p>}
     </div>
   )
@@ -215,7 +218,7 @@ export function CampoData({ rotulo, valor, aoMudar, disabled }: { rotulo: string
  * `aoConcluir` roda depois de fechar.
  */
 export function Dialogo({ titulo, descricao, acao, deslize, pode = true, aoEnviar, aoConcluir, aoFechar, children }: {
-  titulo: string; descricao?: string; acao: string; deslize?: string; pode?: boolean
+  titulo: string; descricao?: ReactNode; acao: string; deslize?: string; pode?: boolean
   aoEnviar: () => Promise<unknown>; aoConcluir?: () => unknown; aoFechar: () => void; children?: ReactNode
 }) {
   const [erro, setErro] = useState('')

@@ -34,9 +34,11 @@ export function Planilha({ dados, recarregar, ir }: TelaProps) {
   )
   useEffect(() => void carregarOperacoes(), [carregarOperacoes])
 
-  const ativas = dados.categorias.filter((c) => !c.metaConcluidaEm)
+  // O Saldo livre não se preenche: o servidor põe nele o que sobrar.
+  const livre = dados.categorias.find((c) => c.tipo === 'SALDO_LIVRE')
+  const ativas = dados.categorias.filter((c) => !c.metaConcluidaEm && c !== livre)
   // Itens cuja categoria já foi encerrada continuam na distribuição, com o valor travado.
-  const encerradas = (editando?.itens ?? []).filter((i) => !ativas.some((c) => c.id === i.categoriaIdHistorico))
+  const encerradas = (editando?.itens ?? []).filter((i) => i.categoriaIdHistorico !== livre?.id && !ativas.some((c) => c.id === i.categoriaIdHistorico))
   const linhas = [
     ...ativas.map((c) => ({ id: c.id, nome: c.nome, tipo: c.tipo, fixo: c.custoFixo, travada: false })),
     ...encerradas.map((i) => ({ id: i.categoriaIdHistorico, nome: i.categoriaNome, tipo: null, fixo: false, travada: true })),
@@ -107,7 +109,7 @@ export function Planilha({ dados, recarregar, ir }: TelaProps) {
       valorDisponivel: paraApi(disponivel!),
       itens: linhas.filter((l) => valorDe(l.id)).map((l) => ({ categoriaId: l.id, valorAtribuido: paraApi(valorDe(l.id)!) })),
     }
-    const description = `${reais(total)} destinados às categorias.`
+    const description = `${reais(total)} destinados às categorias.${resto ? ` ${reais(resto)} no Saldo livre.` : ''}`
     const nova = editando ? null : await api<Distribuicao>('/distribuicoes', 'POST', corpo)
     if (editando) await api(`/distribuicoes/${editando.id}`, 'PUT', corpo)
     // Primeiro a lista em dia, depois o aviso: ninguém clica em "Desfazer" numa linha que ainda vai mudar de lugar.
@@ -179,7 +181,7 @@ export function Planilha({ dados, recarregar, ir }: TelaProps) {
               <div aria-live="polite">
                 <p className="text-lg font-semibold">{reais(total)} destinados</p>
                 <p className={(resto < 0 && disponivel !== 0) || invalido ? 'font-medium text-erro' : 'text-apoio'}>
-                  {invalido ? 'Corrija os valores marcados.' : resto < 0 && disponivel === 0 ? 'Informe quanto você quer distribuir.' : resto < 0 ? `Passou ${reais(-resto)} do valor disponível.` : `${reais(resto)} sem destino`}
+                  {invalido ? 'Corrija os valores marcados.' : resto < 0 && disponivel === 0 ? 'Informe quanto você quer distribuir.' : resto < 0 ? `Passou ${reais(-resto)} do valor disponível.` : `${reais(resto)} vão para o Saldo livre`}
                 </p>
               </div>
               <div className="flex flex-wrap gap-3">

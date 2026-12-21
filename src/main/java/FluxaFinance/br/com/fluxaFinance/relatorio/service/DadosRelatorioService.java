@@ -51,13 +51,20 @@ public class DadosRelatorioService {
                 DadosRelatorio.Linha anterior = linhas.getOrDefault(c.cofreId(), vazia(c.nome(), quantidade));
                 anterior.entradas().set(i, c.destinado());
                 anterior.baixas().set(i, c.retirado());
-                linhas.put(c.cofreId(), new DadosRelatorio.Linha(c.nome(), anterior.entradas(), anterior.baixas()));
+                linhas.put(c.cofreId(), new DadosRelatorio.Linha(c.nome(), anterior.entradas(), anterior.baixas(), anterior.rendimentos()));
             }
         for (MovimentacaoCofre m : movimentacoes.findAllByOrigem(OrigemMovimentacao.MANUAL)) {
             int i = meses.indexOf(YearMonth.from(m.getDataHora()));
             if (i < 0 || m.getTipo() != TipoMovimentacao.ENTRADA || m.isGuardadoNoMes()) continue;
             List<BigDecimal> entradas = linhas.computeIfAbsent(m.getCofre().getId(), id -> vazia(m.getCofre().getNome(), quantidade)).entradas();
             entradas.set(i, entradas.get(i).add(m.getValor()));
+        }
+        // O rendimento fica à parte: não é dinheiro destinado, mas sem ele o total não fecha com o saldo.
+        for (MovimentacaoCofre m : movimentacoes.findAllByOrigem(OrigemMovimentacao.RENDIMENTO)) {
+            int i = meses.indexOf(YearMonth.from(m.getDataHora()));
+            if (i < 0) continue;
+            List<BigDecimal> rendimentos = linhas.computeIfAbsent(m.getCofre().getId(), id -> vazia(m.getCofre().getNome(), quantidade)).rendimentos();
+            rendimentos.set(i, rendimentos.get(i).add(m.getValorComSinal()));
         }
         return new DadosRelatorio(meses, linhas.values().stream()
                 .sorted(Comparator.comparing(DadosRelatorio.Linha::nome, String.CASE_INSENSITIVE_ORDER)).toList());
@@ -84,6 +91,7 @@ public class DadosRelatorioService {
 
     private static DadosRelatorio.Linha vazia(String nome, int quantidade) {
         return new DadosRelatorio.Linha(nome, new ArrayList<>(Collections.nCopies(quantidade, BigDecimal.ZERO)),
+                new ArrayList<>(Collections.nCopies(quantidade, BigDecimal.ZERO)),
                 new ArrayList<>(Collections.nCopies(quantidade, BigDecimal.ZERO)));
     }
 }

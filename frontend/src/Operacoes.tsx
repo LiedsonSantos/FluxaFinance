@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { GlassButton } from '@/components/liquid-glass'
-import { api, dataHora, type Distribuicao, type Movimentacao, type Versao } from './lib/api'
+import { api, dataHora, juntarRendimentos, nomeMes, type Distribuicao, type Movimentacao, type Versao } from './lib/api'
 import { avisar } from './lib/avisos'
 import { daApi, reais } from './lib/dinheiro'
 import { corDoFluxo, Dialogo, NEUTRO, SECUNDARIO, SobDemanda, Vazio } from './ui'
@@ -69,7 +69,8 @@ export function Operacoes({ operacoes, aoEditar, aoMudar }: Props) {
   )
 }
 
-export function Movimentos({ lista }: { lista: Movimentacao[] }) {
+export function Movimentos({ lista: todas }: { lista: Movimentacao[] }) {
+  const lista = juntarRendimentos(todas)
   const maior = Math.max(0, ...lista.map((m) => daApi(m.valor)))
   if (!lista.length) return <p className="py-2 text-apoio">Nenhuma movimentação ainda.</p>
   return (
@@ -78,7 +79,7 @@ export function Movimentos({ lista }: { lista: Movimentacao[] }) {
         <li key={m.id} className={`brilho ${m.tipo === 'ENTRADA' ? 'entra' : 'sai'} flex items-baseline justify-between gap-3 py-2.5 text-[15px]`} style={corDoFluxo({ valor: daApi(m.valor), de: maior })}>
           <span className="min-w-0">
             <span className="block break-words">{m.descricao || (m.tipo === 'ENTRADA' ? 'Entrada' : 'Retirada')}</span>
-            <span className="text-[13px] text-apoio">{dataHora(m.dataHora)}</span>
+            <span className="text-[13px] text-apoio">{m.origem === 'RENDIMENTO' ? nomeMes(m.dataHora.slice(0, 7)) : dataHora(m.dataHora)}</span>
           </span>
           <span className="numeros shrink-0 pr-1 font-medium">{m.tipo === 'ENTRADA' ? '+' : '−'} {reais(daApi(m.valor))}</span>
         </li>

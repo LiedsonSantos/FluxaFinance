@@ -13,8 +13,8 @@ test('a entrada é a média dos 3 meses anteriores com registro; o mês atual ai
   expect(entradaMedia([mes(0)])).toBe(0)
 })
 
-test('todas as categorias que variam entram, na ordem dos tipos; custo fixo e meta concluída não', () => {
-  const lista = [categoria(1, 1, { tipo: 'RESERVA' }), categoria(2, 1), categoria(3, 1200, { custoFixo: true }), categoria(4, 1, { tipo: 'OBJETIVO' }), categoria(5, 1, { metaConcluidaEm: '2026-01-01' })]
+test('todas as categorias que variam entram, na ordem dos tipos; custo fixo, meta concluída e Saldo livre não', () => {
+  const lista = [categoria(1, 1, { tipo: 'RESERVA' }), categoria(2, 1), categoria(3, 1200, { custoFixo: true }), categoria(4, 1, { tipo: 'OBJETIVO' }), categoria(5, 1, { metaConcluidaEm: '2026-01-01' }), categoria(6, null, { tipo: 'SALDO_LIVRE' })]
   expect(itensDoPlano(lista, [mes(0)], {}).map((i) => i.categoria.id)).toEqual([2, 4, 1])
 })
 

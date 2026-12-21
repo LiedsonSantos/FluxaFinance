@@ -1,16 +1,21 @@
 import { daApi } from './dinheiro'
 
-export type Tipo = 'DESPESA' | 'OBJETIVO' | 'RESERVA'
+export type Tipo = 'DESPESA' | 'OBJETIVO' | 'RESERVA' | 'SALDO_LIVRE'
+/** Os tipos que se escolhem ao criar uma categoria. */
 export const TIPOS: { valor: Tipo; nome: string; plural: string; cor: string }[] = [
   { valor: 'DESPESA', nome: 'Despesa', plural: 'Despesas', cor: 'var(--despesa)' },
   { valor: 'OBJETIVO', nome: 'Objetivo', plural: 'Objetivos', cor: 'var(--objetivo)' },
   { valor: 'RESERVA', nome: 'Reserva', plural: 'Reservas', cor: 'var(--reserva)' },
 ]
-export const tipoDe = (t: Tipo | null) => TIPOS.find((x) => x.valor === t)
+/** Com o Saldo livre, que o servidor cria quando sobra dinheiro numa distribuição. */
+export const TIPOS_E_LIVRE: typeof TIPOS = [...TIPOS, { valor: 'SALDO_LIVRE', nome: 'Saldo livre', plural: 'Saldo livre', cor: 'var(--livre)' }]
+export const tipoDe = (t: Tipo | null) => TIPOS_E_LIVRE.find((x) => x.valor === t)
 
 export type Categoria = {
   id: number; nome: string; tipo: Tipo; valorPlanejado: number | null; custoFixo: boolean; valorMeta: number | null; prazoMeta: string | null
   metaAtingidaEm: string | null; metaConcluidaEm: string | null; cofreId: number; saldoCofre: number; maiorSaldoCofre: number
+  /** % do CDI. Nulo no Saldo livre, que não rende. */
+  percentualCdi: number | null; rendimentoCofre: number
 }
 export type CategoriaNoMes = {
   categoriaId: number | null; cofreId: number; nome: string; tipo: Tipo | null; destinado: number; percentual: number; retirado: number
@@ -24,7 +29,7 @@ export const faltaDosFixos = (categorias: Categoria[], mes: Mes): Record<number,
   Object.fromEntries(categorias.filter((c) => c.custoFixo && !c.metaConcluidaEm).map((c) => [
     c.id, Math.max(0, daApi(c.valorPlanejado ?? 0) - daApi(mes.categorias.find((m) => m.cofreId === c.cofreId)?.destinado ?? 0)),
   ]))
-export type Acumulado = { totalDistribuido: number; entradasManuais: number; totalRetirado: number; saldoCofres: number }
+export type Acumulado = { totalDistribuido: number; entradasManuais: number; totalRetirado: number; rendimento: number; saldoCofres: number }
 /** Só vêm os dias com movimento. */
 export type Dia = { dia: string; entradas: number; saidas: number }
 /** Entradas e saídas de cada mês, em centavos. */
@@ -38,6 +43,28 @@ export type Distribuicao = {
 export type Versao = { id: number; substituidaEm: string; motivo: 'EDICAO' | 'CANCELAMENTO'; valorDisponivel: number; itens: Omit<Item, 'id'>[] }
 export type Movimentacao = {
   id: number; valor: number; tipo: 'ENTRADA' | 'RETIRADA'; origem: string; descricao: string; dataHora: string
+}
+/** O rendimento entra a cada dia útil; na lista, cada mês vira uma linha só, no lugar do dia mais recente. */
+export function juntarRendimentos(lista: Movimentacao[]): Movimentacao[] {
+  const meses = new Map<string, Movimentacao>()
+  const junta: Movimentacao[] = []
+  for (const m of lista) {
+    if (m.origem !== 'RENDIMENTO') { junta.push(m); continue }
+    const valor = m.tipo === 'ENTRADA' ? m.valor : -m.valor
+    const mes = m.dataHora.slice(0, 7)
+    const linha = meses.get(mes)
+    if (linha) linha.valor += valor
+    else {
+      const nova = { ...m, valor, descricao: 'Rendimento' }
+      meses.set(mes, nova)
+      junta.push(nova)
+    }
+  }
+  for (const m of meses.values()) {
+    m.tipo = m.valor < 0 ? 'RETIRADA' : 'ENTRADA'
+    m.valor = Math.round(Math.abs(m.valor) * 100) / 100
+  }
+  return junta.filter((m) => m.valor !== 0)
 }
 export type Proposta = {
   valorDisponivel: number

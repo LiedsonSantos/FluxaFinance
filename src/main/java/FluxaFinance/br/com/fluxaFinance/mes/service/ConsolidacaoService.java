@@ -97,8 +97,10 @@ public class ConsolidacaoService {
             if (m.getTipo() == TipoMovimentacao.ENTRADA) entradas = entradas.add(m.getValor());
             else retiradas = retiradas.add(m.getValor());
         }
+        BigDecimal rendimento = movimentacaoRepository.findAllByOrigem(OrigemMovimentacao.RENDIMENTO).stream()
+                .map(MovimentacaoCofre::getValorComSinal).reduce(BigDecimal.ZERO, BigDecimal::add);
         BigDecimal saldo = cofreRepository.findAll().stream().map(Cofre::getSaldoAtual).reduce(BigDecimal.ZERO, BigDecimal::add);
-        return new Acumulado(distribuido, entradas, retiradas, saldo);
+        return new Acumulado(distribuido, entradas, retiradas, rendimento, saldo);
     }
 
     private ResumoMes consolidar(YearMonth mes, List<MovimentacaoCofre> manuais) {

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { HugeiconsIcon } from '@hugeicons/react'
-import { ArrowDataTransferHorizontalIcon, Clock01Icon, Delete02Icon, MoreHorizontalIcon, PencilEdit02Icon, PlusSignIcon, ShoppingBag01Icon, WaterfallDown01Icon } from '@hugeicons/core-free-icons'
+import { ArrowDataTransferHorizontalIcon, ChartIncreaseIcon, Clock01Icon, Delete02Icon, MoreHorizontalIcon, PencilEdit02Icon, PlusSignIcon, RefreshIcon, ShoppingBag01Icon, WaterfallDown01Icon } from '@hugeicons/core-free-icons'
 import { GlassButton, GlassButtonGroup, GlassButtonGroupItem, GlassCard } from '@/components/liquid-glass'
 import { GlassDropdownMenu, GlassDropdownMenuContent, GlassDropdownMenuItem, GlassDropdownMenuTrigger } from '@/components/liquid-glass/glass-dropdown-menu'
 import type { TelaProps } from '../App'
@@ -9,10 +9,10 @@ import { Movimentos } from '../Operacoes'
 import { api, dataCurta, nomeMes, type Categoria, type Movimentacao } from '../lib/api'
 import { avisar } from '../lib/avisos'
 import { daApi, forcaDoValor, reais } from '../lib/dinheiro'
-import { Dialogo, Marca, NEUTRO, PRINCIPAL, SECUNDARIO, TituloTela, Vazio, Vidro, VIDRO } from '../ui'
-import { ExcluirCategoria, FormularioCategoria, FormularioMovimento } from './FormulariosCofre'
+import { Dialogo, Marca, Valor, NEUTRO, PRINCIPAL, SECUNDARIO, TituloTela, Vazio, Vidro, VIDRO } from '../ui'
+import { AtualizarSaldo, ExcluirCategoria, FormularioCategoria, FormularioMovimento, FormularioRendimento, percentual } from './FormulariosCofre'
 
-type Acao = 'nova' | 'editar' | 'retirar' | 'transferir' | 'zerar' | 'excluir'
+type Acao = 'nova' | 'editar' | 'retirar' | 'transferir' | 'zerar' | 'excluir' | 'saldo' | 'rendimento'
 
 /** O card é a categoria: o que foi destinado a ela no mês (PRD, 13A). A saída é do cofre, e aparece só nele. O que a categoria não tem, o card não mostra. */
 function Conteudo({ categoria: c, destinado, mes }: { categoria: Categoria; destinado: number; mes: string }) {
@@ -45,7 +45,7 @@ const item = (acao: Acao, nome: string, icone: typeof Delete02Icon, escolher: (a
   <GlassDropdownMenuItem key={acao} disabled={disabled} onSelect={() => escolher(acao)}><HugeiconsIcon icon={icone} className="size-4.5" />{nome}</GlassDropdownMenuItem>
 )
 
-/** As ações da categoria e as do cofre ficam separadas, como no PRD. São listas, e não componentes, porque o menu de vidro numera os filhos diretos para eles entrarem em sequência. */
+/** As ações da categoria e as do cofre ficam separadas, como no PRD. O Saldo livre só tem as do cofre: a categoria é mantida pelo servidor. São listas, e não componentes, porque o menu de vidro numera os filhos diretos para eles entrarem em sequência. */
 const acoesDaCategoria = (c: Categoria, escolher: (acao: Acao) => void) => [
   item('editar', 'Editar categoria', PencilEdit02Icon, escolher, Boolean(c.metaConcluidaEm)),
   item('excluir', 'Excluir categoria', Delete02Icon, escolher),
@@ -55,6 +55,11 @@ const acoesDoCofre = (c: Categoria, temOutras: boolean, escolher: (acao: Acao) =
   return [
     item('retirar', 'Registrar gasto', ShoppingBag01Icon, escolher, vazio),
     item('transferir', 'Transferir', ArrowDataTransferHorizontalIcon, escolher, vazio || !temOutras),
+    // O Saldo livre é dinheiro na conta: não rende.
+    ...(c.percentualCdi === null ? [] : [
+      item('saldo', 'Corrigir saldo', RefreshIcon, escolher, vazio),
+      item('rendimento', 'Rendimento', ChartIncreaseIcon, escolher),
+    ]),
     item('zerar', 'Zerar cofre', WaterfallDown01Icon, escolher, vazio),
   ]
 }
@@ -124,7 +129,7 @@ export function Cofres({ dados, recarregar }: TelaProps) {
                       <GlassDropdownMenuTrigger aria-label={`Ações de ${x.nome}`} className="absolute! top-4 right-4 h-8! w-8 px-0!"><HugeiconsIcon icon={MoreHorizontalIcon} /></GlassDropdownMenuTrigger>
                       <GlassDropdownMenuContent>
                         <GlassDropdownMenuItem className="lg:hidden" onSelect={() => setTimeout(() => document.getElementById('detalhe')?.scrollIntoView({ behavior: 'smooth' }), 300)}><HugeiconsIcon icon={Clock01Icon} className="size-4.5" />Ver cofre</GlassDropdownMenuItem>
-                        {acoesDaCategoria(x, setAcao)}
+                        {x.tipo === 'SALDO_LIVRE' ? acoesDoCofre(x, categorias.some((o) => o.id !== x.id && !o.metaConcluidaEm), setAcao) : acoesDaCategoria(x, setAcao)}
                       </GlassDropdownMenuContent>
                     </GlassDropdownMenu>
                   ) : (
@@ -141,6 +146,7 @@ export function Cofres({ dados, recarregar }: TelaProps) {
               <div className="min-w-0">
                 <h2 className="titulo truncate">Cofre {c.nome}</h2>
                 <p className="mt-1 grande text-4xl"><Vidro forca={forcaDoValor(saldo, daApi(c.maiorSaldoCofre))}>{reais(saldo)}</Vidro></p>
+                {Boolean(c.percentualCdi) && <p className="mt-1 text-[13px] text-apoio">{percentual(c.percentualCdi!)}% do CDI</p>}
               </div>
               <GlassDropdownMenu>
                 <GlassButtonGroup aria-label="Cofre" className={NEUTRO}>
@@ -176,10 +182,12 @@ export function Cofres({ dados, recarregar }: TelaProps) {
       {c && (acao === 'retirar' || acao === 'transferir') && (
         <FormularioMovimento acao={acao} categoria={c} outras={outras} aoFechar={fechar} aoSalvar={concluir} />
       )}
+      {c && acao === 'saldo' && <AtualizarSaldo categoria={c} aoFechar={fechar} aoSalvar={concluir} aoRegistrarGasto={() => setAcao('retirar')} />}
+      {c && acao === 'rendimento' && <FormularioRendimento categoria={c} aoFechar={fechar} aoSalvar={concluir} />}
       {c && acao === 'zerar' && (
         <Dialogo
           titulo={`Zerar o cofre ${c.nome}?`}
-          descricao={`${reais(saldo)} sairão do cofre.${c.metaAtingidaEm ? ' A meta será concluída, e a categoria sai da lista em um mês.' : ''}`}
+          descricao={<><Valor>{reais(saldo)}</Valor> sairão do cofre.{c.metaAtingidaEm ? ' A meta será concluída, e a categoria sai da lista em um mês.' : ''}</>}
           acao="Zerar cofre"
           deslize="Deslize para zerar"
           aoFechar={fechar}

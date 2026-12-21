@@ -5,5 +5,7 @@ public enum OrigemMovimentacao {
     MANUAL,
     DISTRIBUICAO,
     AJUSTE_DISTRIBUICAO,
-    TRANSFERENCIA
+    TRANSFERENCIA,
+    /** O que o cofre rendeu no banco: aumenta o saldo, mas não é dinheiro destinado. */
+    RENDIMENTO
 }

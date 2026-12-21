@@ -4,5 +4,7 @@ package FluxaFinance.br.com.fluxaFinance.categoria.enums;
 public enum TipoCategoria {
     DESPESA,
     RESERVA,
-    OBJETIVO
+    OBJETIVO,
+    /** A sobra das distribuições: uma categoria só, criada e mantida pelo programa. */
+    SALDO_LIVRE
 }
