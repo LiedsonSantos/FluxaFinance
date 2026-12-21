@@ -7,7 +7,7 @@ import { GlassToaster } from '@/components/liquid-glass/glass-toast'
 import { Configuracoes } from './Configuracoes'
 import { Entrada } from './Entrada'
 import { Janela } from './Janela'
-import { Moedas, BotaoMoedas } from './moedas/Moedas'
+import { Moedas, BotaoMoedas, PisoMoedas } from './moedas/Moedas'
 import { api, consultarEstado, sair, temSessao, type Acumulado, type Categoria, type CategoriaExcluida, type Dia, type Mes, type Recomendacao } from './lib/api'
 import { explodir, prepararOnda } from './lib/onda'
 import { trocarTema, useEscuro } from './lib/tema'
@@ -180,6 +180,7 @@ function Painel({ iniciais }: { iniciais: Dados | null }) {
         {props && tela === 'planejar' && <Planejar {...props} />}
         {props && tela === 'historico' && <Historico {...props} />}
       </main>
+      <PisoMoedas />
       <nav aria-label="Principal" className="fixed inset-x-0 bottom-0 z-30 flex justify-center px-2 pb-[max(12px,env(safe-area-inset-bottom))] md:hidden">
         {abas('lg', 'gap-0! p-0! [&_[role=radio]]:h-11! [&_[role=radio]]:px-2.5! [&_[role=radio]]:text-xs! max-[374px]:[&_[role=radio]]:px-1.5! max-[374px]:[&_[role=radio]]:text-[11px]!')}
       </nav>

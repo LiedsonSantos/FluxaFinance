@@ -130,6 +130,9 @@
 .paisagem { position: absolute; inset: 0 -5vw; z-index: -1; pointer-events: none; background: var(--arte) center top / max(115vw, 165lvh) auto repeat-y; transform: translateX(calc(var(--aba, 0) * -2vw)); transition: transform 0.9s cubic-bezier(0.22, 0.8, 0.24, 1); }
 /* As moedas (moedas/campo.ts): na frente da paisagem e atrás de tudo mais, presas à janela. Andam menos que o fundo entre as abas: estão longe, mas não tanto. */
 .moedas { position: fixed; inset: 0; width: 100vw; height: 100lvh; z-index: -1; pointer-events: none; transform: translateX(calc(var(--aba, 0) * -1vw)); transition: transform 0.9s cubic-bezier(0.22, 0.8, 0.24, 1); }
+/* A luz do monte batendo na paisagem: dourada sobre as ondas no escuro, um calor sobre o branco no claro. */
+.brilho-moedas { position: fixed; inset: 0; z-index: -1; pointer-events: none; mix-blend-mode: overlay; background: radial-gradient(var(--raio, 50vw) calc(var(--raio, 50vw) * 0.55) at var(--x, 50%) var(--y, 100%), rgb(255 190 40 / 0.95), rgb(255 160 20 / 0.45) 45%, transparent 100%); }
+:root[data-theme=light] .brilho-moedas { mix-blend-mode: multiply; background: radial-gradient(var(--raio, 50vw) calc(var(--raio, 50vw) * 0.55) at var(--x, 50%) var(--y, 100%), rgb(255 205 120 / 0.55), rgb(255 220 160 / 0.2) 50%, transparent 100%); }
 /* O anel de foco dos componentes de vidro também em preto e branco. */
 :focus-visible { --tw-ring-color: var(--tinta) !important; }
 
