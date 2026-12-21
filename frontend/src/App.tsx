@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react'
 import { flushSync } from 'react-dom'
 import { HugeiconsIcon } from '@hugeicons/react'
-import { Logout01Icon, Settings01Icon } from '@hugeicons/core-free-icons'
+import { Logout01Icon, Moon02Icon, Settings01Icon, Sun03Icon } from '@hugeicons/core-free-icons'
 import { GlassButton, GlassCard, GlassTabs } from '@/components/liquid-glass'
 import { GlassToaster } from '@/components/liquid-glass/glass-toast'
 import { Configuracoes } from './Configuracoes'
@@ -9,6 +9,7 @@ import { Entrada } from './Entrada'
 import { Janela } from './Janela'
 import { api, consultarEstado, sair, temSessao, type Acumulado, type Categoria, type CategoriaExcluida, type Dia, type Mes, type Recomendacao } from './lib/api'
 import { explodir, prepararOnda } from './lib/onda'
+import { trocarTema, useEscuro } from './lib/tema'
 import { JANELA, PRINCIPAL, ROTULOS, VIDRO } from './ui'
 import { prepararVidro } from './vidro'
 import { Cofres } from './telas/Cofres'
@@ -97,6 +98,15 @@ export function App() {
   )
 }
 
+/** Troca claro e escuro com a onda da entrada: ela sai do botão e o outro tema aparece atrás dela. */
+function BotaoTema() {
+  const escuro = useEscuro()
+  return (
+    <GlassButton size="lg" aria-label={escuro ? 'Usar modo claro' : 'Usar modo escuro'} className="w-12 !px-0" icon={<HugeiconsIcon icon={escuro ? Sun03Icon : Moon02Icon} />}
+      onClick={(e) => explodir(e.currentTarget, trocarTema)} />
+  )
+}
+
 function Painel({ iniciais }: { iniciais: Dados | null }) {
   const [tela, setTela] = useState(telaDaUrl)
   const [dados, setDados] = useState(iniciais)
@@ -146,6 +156,7 @@ function Painel({ iniciais }: { iniciais: Dados | null }) {
           {teste && <span className="block text-[13px] font-medium">Teste: nada é salvo</span>}
         </div>
         <div className="flex gap-2">
+          <BotaoTema />
           <GlassButton size="lg" aria-label="Configurações" aria-haspopup="dialog" className="w-12 !px-0" icon={<HugeiconsIcon icon={Settings01Icon} />}
             onClick={(e) => explodir(e.currentTarget, () => flushSync(() => setConfigurando(true)), true)} />
           <GlassButton size="lg" aria-label="Sair" className="w-12 !px-0" icon={<HugeiconsIcon icon={Logout01Icon} />} onClick={sair} />

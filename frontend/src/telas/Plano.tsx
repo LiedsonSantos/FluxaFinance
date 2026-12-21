@@ -7,8 +7,9 @@ import { Janela } from '../Janela'
 import { api, TIPOS } from '../lib/api'
 import { avisar } from '../lib/avisos'
 import { daApi, paraApi, reais } from '../lib/dinheiro'
+import { useEscuro } from '../lib/tema'
 import { entradaMedia, itensDoPlano, previsao, soma, tetoDoPlano, type Item, type Rascunho } from '../lib/plano'
-import { ESCURO, Marca, PRINCIPAL, ROTULOS, SECUNDARIO, Vazio } from '../ui'
+import { Marca, PRINCIPAL, ROTULOS, SECUNDARIO, Vazio } from '../ui'
 
 const PERIODOS = [{ value: '6', label: '6 meses' }, { value: '12', label: '1 ano' }, { value: '36', label: '3 anos' }]
 
@@ -20,6 +21,7 @@ export function Plano({ dados, recarregar }: Pick<TelaProps, 'dados' | 'recarreg
   const [erro, setErro] = useState('')
   const itens = itensDoPlano(dados.categorias, dados.meses, rascunho)
   const gastos = itens.filter((i) => i.categoria.tipo === 'DESPESA'), guardados = itens.filter((i) => i.categoria.tipo !== 'DESPESA')
+  const escuro = useEscuro()
   const fixos = dados.categorias.filter((c) => c.custoFixo && !c.metaConcluidaEm)
   const totalFixos = fixos.reduce((s, c) => s + daApi(c.valorPlanejado ?? 0), 0)
   const hoje = dados.meses[dados.meses.length - 1].mes, meses = Number(periodo)
@@ -55,7 +57,7 @@ export function Plano({ dados, recarregar }: Pick<TelaProps, 'dados' | 'recarreg
       <li key={c.id} className="relative max-w-md [&_label]:max-w-[55%] [&_label]:truncate [&_label]:text-base">
         <RangeSlider
           label={c.nome} min={0} max={teto / 100} limit={limite === undefined ? undefined : Math.floor(limite / 1000) * 10} step={10} size="lg" value={plano / 100} onChange={(v) => setRascunho((r) => ({ ...r, [c.id]: Math.round(v * 100) }))}
-          color={ESCURO ? '#8e8e93' : '#000000'} showValue={false} theme={ESCURO ? 'dark' : 'light'}
+          color={escuro ? '#8e8e93' : '#000000'} showValue={false} theme={escuro ? 'dark' : 'light'}
         />
         <strong className="numeros absolute top-0 right-1 font-semibold">{reais(plano)}</strong>
         {nota && <p className="numeros px-1 text-sm">{nota}</p>}
