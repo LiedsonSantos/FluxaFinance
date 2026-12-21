@@ -4,4 +4,4 @@ import java.math.BigDecimal;
 
 /** Totais de todos os meses, sem contar transferências como dinheiro novo (RF-22). */
 public record Acumulado(BigDecimal totalDistribuido, BigDecimal entradasManuais, BigDecimal totalRetirado,
-                        BigDecimal saldoCofres) { }
+                        BigDecimal rendimento, BigDecimal saldoCofres) { }

@@ -2,7 +2,7 @@
 @import '@fontsource-variable/inter/opsz.css';
 
 /* Branco, preto e os cinzas entre eles; cor só no dinheiro que entra (--ganho) ou sai (--perda) e nas categorias:
-   branco para despesas, verdes para o que se guarda (objetivos e reservas) e laranja para custos fixos. O tema segue o sistema operacional. */
+   branco para despesas, verdes para o que se guarda (objetivos e reservas), laranja para custos fixos e cinza para o Saldo livre. O tema segue o sistema operacional. */
 :root {
   --arte: url('./fundo/claro.webp');
   --fundo: #ffffff;
@@ -17,6 +17,7 @@
   --despesa: #ffffff;
   --objetivo: #7fd0a1;
   --reserva: #c3ecd3;
+  --livre: #a9a9af;
   --fixo: #f7b77a;
   --ganho: #2c714c;
   --perda: #a5444a;
@@ -36,6 +37,7 @@
     --despesa: #f5f5f7;
     --objetivo: #6cc393;
     --reserva: #2f6b4a;
+    --livre: #7c7c82;
     --fixo: #f0a25e;
     --ganho: #7cc79a;
     --perda: #eb958f;

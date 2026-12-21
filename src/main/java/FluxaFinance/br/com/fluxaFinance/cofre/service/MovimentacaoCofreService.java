@@ -24,12 +24,14 @@ public class MovimentacaoCofreService {
     private final CofreRepository cofreRepository;
     private final MovimentacaoCofreRepository movimentacaoRepository;
     private final TransferenciaCofreRepository transferenciaRepository;
+    private final RendimentoService rendimento;
 
     public MovimentacaoCofreService(CofreRepository cofreRepository, MovimentacaoCofreRepository movimentacaoRepository,
-                                   TransferenciaCofreRepository transferenciaRepository) {
+                                   TransferenciaCofreRepository transferenciaRepository, RendimentoService rendimento) {
         this.cofreRepository = cofreRepository;
         this.movimentacaoRepository = movimentacaoRepository;
         this.transferenciaRepository = transferenciaRepository;
+        this.rendimento = rendimento;
     }
 
     /**
@@ -71,6 +73,7 @@ public class MovimentacaoCofreService {
         TipoMovimentacao tipo = diferenca.signum() > 0 ? TipoMovimentacao.ENTRADA : TipoMovimentacao.RETIRADA;
         Cofre cofre = cofreRepository.findById(cofreId).orElseThrow(() ->
                 new ResourceNotFoundException("Cofre não encontrado. ID: " + cofreId));
+        rendimento.emDia(cofre);
         if (tipo == TipoMovimentacao.RETIRADA && cofre.getSaldoAtual().add(diferenca).signum() < 0)
             throw new BusinessRuleException("O cofre '" + cofre.getNome() + "' não tem saldo para essa redução: parte do valor já foi retirada ou transferida.");
         MovimentacaoCofre ajuste = registrarMovimentacao(cofreId, diferenca.abs(), "Ajuste da distribuição #" + distribuicaoId,
@@ -101,6 +104,7 @@ public class MovimentacaoCofreService {
             throw new BusinessRuleException("A descrição deve ter no máximo 250 caracteres.");
         Cofre cofre = cofreRepository.findById(cofreId).orElseThrow(() ->
                 new ResourceNotFoundException("Cofre não encontrado. ID: " + cofreId));
+        rendimento.emDia(cofre);
         BigDecimal saldo = cofre.getSaldoAtual() == null ? BigDecimal.ZERO : cofre.getSaldoAtual();
         if (tipo == TipoMovimentacao.ENTRADA && cofre.getCategoriaPadrao() != null
                 && cofre.getCategoriaPadrao().getMetaConcluidaEm() != null)
@@ -126,6 +130,7 @@ public class MovimentacaoCofreService {
             }
         }
         cofreRepository.save(cofre);
+        rendimento.movimentou(cofre, novoSaldo.subtract(saldo), origem == OrigemMovimentacao.AJUSTE_DISTRIBUICAO);
 
         MovimentacaoCofre movimentacao = new MovimentacaoCofre();
         movimentacao.setValor(valor);
@@ -176,6 +181,8 @@ public class MovimentacaoCofreService {
         if (destino.getCategoriaPadrao().getMetaConcluidaEm() != null)
             throw new BusinessRuleException("O Cofre de destino pertence a uma categoria com meta concluída.");
 
+        rendimento.emDia(origem);
+        rendimento.emDia(destino);
         BigDecimal saldoOrigem = origem.getSaldoAtual() == null ? BigDecimal.ZERO : origem.getSaldoAtual();
         BigDecimal saldoDestino = destino.getSaldoAtual() == null ? BigDecimal.ZERO : destino.getSaldoAtual();
         if (saldoOrigem.compareTo(BigDecimal.ZERO) < 0 || saldoDestino.compareTo(BigDecimal.ZERO) < 0)
@@ -204,6 +211,8 @@ public class MovimentacaoCofreService {
         }
         cofreRepository.save(origem);
         cofreRepository.save(destino);
+        rendimento.movimentou(origem, valor.negate(), false);
+        rendimento.movimentou(destino, valor, false);
 
         MovimentacaoCofre retirada = new MovimentacaoCofre();
         retirada.setCofre(origem);
@@ -245,6 +254,7 @@ public class MovimentacaoCofreService {
         if (cofreId == null || cofreId <= 0) throw new BusinessRuleException("Informe um Cofre válido.");
         Cofre cofre = cofreRepository.findById(cofreId).orElseThrow(() ->
                 new ResourceNotFoundException("Cofre não encontrado. ID: " + cofreId));
+        rendimento.emDia(cofre);
         BigDecimal saldo = cofre.getSaldoAtual() == null ? BigDecimal.ZERO : cofre.getSaldoAtual();
         if (saldo.compareTo(BigDecimal.ZERO) <= 0)
             throw new BusinessRuleException("O cofre já está zerado.");

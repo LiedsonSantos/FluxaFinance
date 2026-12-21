@@ -55,6 +55,8 @@ public final class PaginaRelatorio {
             int ate = Math.min(de + MESES_POR_TABELA, dados.meses().size());
             tabelas.append(tabela("Entradas", dados, de, ate, DadosRelatorio.Linha::entradas, dados.entradas()));
             tabelas.append(tabela("Baixas", dados, de, ate, DadosRelatorio.Linha::baixas, dados.baixas()));
+            if (dados.rendimentos().subList(de, ate).stream().anyMatch(v -> v.signum() != 0))
+                tabelas.append(tabela("Rendimento", dados, de, ate, DadosRelatorio.Linha::rendimentos, dados.rendimentos()));
         }
         return """
                 <!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>FluxaFinance</title><style>%s</style></head><body>

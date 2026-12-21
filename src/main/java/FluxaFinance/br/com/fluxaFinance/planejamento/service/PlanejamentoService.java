@@ -69,12 +69,18 @@ public class PlanejamentoService {
     /** Quem recebe primeiro: custos fixos, outras despesas, objetivos (prazo mais próximo antes) e reservas. */
     private List<CategoriaPadrao> porPrioridade() {
         return categoriaService.listarCategorias().stream()
-                .filter(c -> c.getMetaConcluidaEm() == null)
+                .filter(c -> c.getMetaConcluidaEm() == null && c.getTipo() != TipoCategoria.SALDO_LIVRE)
                 .sorted(Comparator.comparing((CategoriaPadrao c) -> !c.isCustoFixo())
                         .thenComparingInt(c -> prioridade(c.getTipo()))
                         .thenComparing(c -> c.getPrazoMeta() == null ? LocalDate.MAX : c.getPrazoMeta())
                         .thenComparing(CategoriaPadrao::getId))
                 .toList();
+    }
+
+    /** O que entrou no Saldo livre neste mês e ainda está lá: é o que dá para redividir editando a distribuição. */
+    private BigDecimal livreNoMes(ResumoMes atual) {
+        return categoriaService.buscarSaldoLivre()
+                .map(c -> destinadoEm(atual, c).min(c.getCofre().getSaldoAtual())).orElse(BigDecimal.ZERO);
     }
 
     private record Necessidade(BigDecimal valor, String motivo) { }
@@ -135,11 +141,11 @@ public class PlanejamentoService {
             faltas.add(new Dado(c.getNome(), reais(falta)));
             total = total.add(falta);
         }
-        BigDecimal livre = meses.getLast().naoAlocado();
+        BigDecimal livre = livreNoMes(meses.getLast());
         if (!faltas.isEmpty())
             lista.add(new Recomendacao("CUSTO_FIXO_FALTA", "Faltam " + reais(total) + " para os custos fixos do mês",
                     "Ainda não receberam o valor completo do mês.", faltas,
-                    livre.compareTo(total) >= 0 ? "Use os " + reais(livre) + " que estão sem destino."
+                    livre.compareTo(total) >= 0 ? "Edite a distribuição e use os " + reais(livre) + " que estão no Saldo livre."
                             : "Destine " + reais(total) + " na próxima distribuição.", null));
     }
 
@@ -195,7 +201,7 @@ public class PlanejamentoService {
     /** Sobre o que entrou no mês, e não sobre o que já foi distribuído. Custo fixo fica fora: não se escolhe reduzir um aluguel. */
     private void avaliarPeso(CategoriaPadrao c, ResumoMes atual, List<Recomendacao> lista) {
         BigDecimal destinado = destinadoEm(atual, c), parte = ConsolidacaoService.percentual(destinado, atual.valorInformado());
-        if (c.isCustoFixo() || atual.categorias().size() < 2 || parte.compareTo(LIMITE_CONCENTRACAO) <= 0) return;
+        if (c.isCustoFixo() || atual.categorias().stream().filter(x -> x.tipo() != TipoCategoria.SALDO_LIVRE).count() < 2 || parte.compareTo(LIMITE_CONCENTRACAO) <= 0) return;
         BigDecimal limite = atual.valorInformado().multiply(LIMITE_CONCENTRACAO).divide(new BigDecimal("100"), 2, RoundingMode.HALF_UP);
         lista.add(new Recomendacao("CATEGORIA_PESADA", c.getNome() + " leva " + parte.toPlainString().replace('.', ',') + "% do que entrou no mês",
                 "Mais de 40% do mês em uma só despesa.",
@@ -203,9 +209,9 @@ public class PlanejamentoService {
                 "Para ficar em 40%, o limite seria " + reais(limite) + ".", "isso liberaria " + reais(destinado.subtract(limite)) + " neste mês."));
     }
 
-    /** Diz para onde o dinheiro parado pode ir: o que ainda falta no mês, na mesma ordem da sugestão de divisão. */
+    /** Diz para onde o Saldo livre do mês pode ir: o que ainda falta no mês, na mesma ordem da sugestão de divisão. */
     private void avaliarValorLivre(List<CategoriaPadrao> categorias, List<ResumoMes> meses, List<Recomendacao> lista) {
-        BigDecimal livre = meses.getLast().naoAlocado(), resto = livre;
+        BigDecimal livre = livreNoMes(meses.getLast()), resto = livre;
         if (livre.signum() <= 0) return;
         List<Dado> destinos = new ArrayList<>();
         for (CategoriaPadrao c : categorias) {
@@ -214,11 +220,9 @@ public class PlanejamentoService {
             destinos.add(new Dado(c.getNome(), reais(parte)));
             resto = resto.subtract(parte);
         }
-        if (destinos.isEmpty())
-            lista.add(new Recomendacao("VALOR_LIVRE", reais(livre) + " sem destino", "Os planos do mês já estão completos.",
-                    List.of(new Dado("Sem destino", reais(livre))), "Destine a uma reserva ou deixe como está.", null));
-        else
-            lista.add(new Recomendacao("VALOR_LIVRE", reais(livre) + " sem destino", "Cabe no que ainda falta no mês:",
+        // Sem nada faltando no mês, o Saldo livre cumpre o papel dele: não há o que sugerir.
+        if (!destinos.isEmpty())
+            lista.add(new Recomendacao("VALOR_LIVRE", reais(livre) + " no Saldo livre", "Cabe no que ainda falta no mês:",
                     destinos, "Edite a distribuição com esta divisão." + (resto.signum() > 0 ? " Ainda sobrariam " + reais(resto) + "." : ""), null));
     }
 
@@ -292,6 +296,7 @@ public class PlanejamentoService {
             case DESPESA -> 0;
             case OBJETIVO -> 1;
             case RESERVA -> 2;
+            case SALDO_LIVRE -> 3;
         };
     }
 

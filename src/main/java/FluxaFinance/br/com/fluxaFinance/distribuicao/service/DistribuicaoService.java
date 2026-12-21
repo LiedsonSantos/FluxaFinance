@@ -9,6 +9,7 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import FluxaFinance.br.com.fluxaFinance.categoria.domain.CategoriaPadrao;
 import FluxaFinance.br.com.fluxaFinance.categoria.repository.CategoriaPadraoRepository;
+import FluxaFinance.br.com.fluxaFinance.categoria.service.CategoriaService;
 import FluxaFinance.br.com.fluxaFinance.cofre.domain.Cofre;
 import FluxaFinance.br.com.fluxaFinance.cofre.repository.CofreRepository;
 import FluxaFinance.br.com.fluxaFinance.cofre.service.MovimentacaoCofreService;
@@ -32,25 +33,29 @@ public class DistribuicaoService {
     private final CofreRepository cofreRepository;
     private final MovimentacaoCofreService movimentacaoService;
     private final VersaoDistribuicaoRepository versaoRepository;
+    private final CategoriaService categoriaService;
 
     public DistribuicaoService(DistribuicaoRepository distribuicaoRepository,
                                ItemDistribuicaoRepository itemRepository,
                                CategoriaPadraoRepository categoriaRepository,
                                CofreRepository cofreRepository,
                                MovimentacaoCofreService movimentacaoService,
-                               VersaoDistribuicaoRepository versaoRepository) {
+                               VersaoDistribuicaoRepository versaoRepository,
+                               CategoriaService categoriaService) {
         this.distribuicaoRepository = distribuicaoRepository;
         this.itemRepository = itemRepository;
         this.categoriaRepository = categoriaRepository;
         this.cofreRepository = cofreRepository;
         this.movimentacaoService = movimentacaoService;
         this.versaoRepository = versaoRepository;
+        this.categoriaService = categoriaService;
     }
 
     // Este método representa a confirmação explícita feita pelo usuário.
     @Transactional
-    public Distribuicao confirmarDistribuicao(Distribuicao distribuicao, List<ItemDistribuicao> itens) {
-        validarDistribuicao(distribuicao, itens);
+    public Distribuicao confirmarDistribuicao(Distribuicao distribuicao, List<ItemDistribuicao> informados) {
+        validarDistribuicao(distribuicao, informados);
+        List<ItemDistribuicao> itens = comSobra(distribuicao.getValorDisponivel(), informados);
         distribuicao.setDistribuidoEm(LocalDateTime.now());
         Distribuicao distribuicaoSalva = distribuicaoRepository.save(distribuicao);
 
@@ -60,6 +65,20 @@ public class DistribuicaoService {
             movimentacaoService.registrarEntradaDistribuicao(item.getCofreIdHistorico(), item.getValorAtribuido(), distribuicaoSalva.getId());
         }
         return distribuicaoSalva;
+    }
+
+    /** O que não foi para nenhuma categoria vai para o Saldo livre. O valor dele é sempre a sobra, mesmo que venha outro no pedido. */
+    private List<ItemDistribuicao> comSobra(BigDecimal valorDisponivel, List<ItemDistribuicao> informados) {
+        Integer livreId = categoriaService.buscarSaldoLivre().map(CategoriaPadrao::getId).orElse(null);
+        List<ItemDistribuicao> itens = new ArrayList<>(informados);
+        itens.removeIf(i -> i.getCategoriaId().equals(livreId));
+        BigDecimal sobra = calcularSaldoRestante(valorDisponivel, itens);
+        if (sobra.signum() == 0) return itens;
+        ItemDistribuicao item = new ItemDistribuicao();
+        item.setCategoriaId(categoriaService.obterSaldoLivre().getId());
+        item.setValorAtribuido(sobra);
+        itens.add(item);
+        return itens;
     }
 
     private void preencherDadosHistoricos(ItemDistribuicao item, Distribuicao distribuicao) {
@@ -78,11 +97,12 @@ public class DistribuicaoService {
 
     // Edita uma distribuição do mês corrente: guarda a versão anterior e leva só a diferença para os Cofres (RF-23A).
     @Transactional
-    public Distribuicao editarDistribuicao(Integer id, BigDecimal valorDisponivel, List<ItemDistribuicao> novosItens) {
+    public Distribuicao editarDistribuicao(Integer id, BigDecimal valorDisponivel, List<ItemDistribuicao> informados) {
         Distribuicao distribuicao = buscarAlteravel(id);
         Distribuicao proposta = new Distribuicao();
         proposta.setValorDisponivel(valorDisponivel);
-        validarDistribuicao(proposta, novosItens);
+        validarDistribuicao(proposta, informados);
+        List<ItemDistribuicao> novosItens = comSobra(valorDisponivel, informados);
 
         List<ItemDistribuicao> atuais = itemRepository.findAllByDistribuicaoId(id);
         versaoRepository.save(new VersaoDistribuicao(distribuicao, atuais, MotivoVersao.EDICAO));

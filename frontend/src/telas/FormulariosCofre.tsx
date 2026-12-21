@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { api, TIPOS, type Categoria, type Tipo } from '../lib/api'
 import { daApi, paraApi, reais, type Centavos } from '../lib/dinheiro'
-import { Abre, Campo, CampoData, CampoDinheiro, Chave, Dialogo, Escolha } from '../ui'
+import { Abre, Campo, CampoData, CampoDinheiro, Chave, Dialogo, Escolha, Valor } from '../ui'
 
 const opcoes = (categorias: Categoria[]) => categorias.map((c) => ({ valor: String(c.id), nome: c.nome }))
 const centavos = (v: number | null | undefined) => (v ? daApi(v) : 0)
@@ -77,17 +77,67 @@ export function FormularioMovimento({ acao, categoria: c, outras, aoFechar, aoSa
   return (
     <Dialogo
       titulo={textos.titulo}
-      descricao={`Saldo do cofre ${c.nome}: ${reais(saldo)}`}
+      descricao={<>Saldo do cofre {c.nome}: <Valor>{reais(saldo)}</Valor></>}
       acao={textos.acao}
       pode={Boolean(valor) && !passou && (acao !== 'transferir' || destino !== '')}
       aoFechar={aoFechar}
       aoEnviar={enviar}
       aoConcluir={() => aoSalvar(textos.feito, resumo())}
     >
-      <CampoDinheiro rotulo="Valor" valor={valor} aoMudar={setValor} autoFocus />
+      <CampoDinheiro rotulo="Valor" valor={valor} aoMudar={setValor} forte autoFocus />
       {passou && <p role="alert" className="px-1 text-sm font-medium text-erro">O cofre não tem esse valor.</p>}
       {acao === 'transferir' && <Escolha rotulo="Para" valor={destino} aoMudar={setDestino} opcoes={opcoes(outras)} />}
       <Campo rotulo="Descrição (opcional)" value={descricao} aoMudar={setDescricao} maxLength={250} />
+    </Dialogo>
+  )
+}
+
+/** O saldo do banco corrige o rendimento. Se falta mais do que o cofre rendeu, falta lançar um gasto. */
+export function AtualizarSaldo({ categoria: c, aoFechar, aoSalvar, aoRegistrarGasto }: {
+  categoria: Categoria; aoFechar: () => void; aoSalvar: (mensagem: string, descricao: string) => Promise<void>; aoRegistrarGasto: () => void
+}) {
+  const saldo = daApi(c.saldoCofre)
+  const [valor, setValor] = useState<Centavos | null>(saldo)
+  const diferenca = (valor ?? saldo) - saldo
+  const faltaGasto = -diferenca > daApi(c.rendimentoCofre)
+  return (
+    <Dialogo
+      titulo="Corrigir saldo"
+      descricao={<>No Fluxa: <Valor>{reais(saldo)}</Valor></>}
+      acao="Salvar"
+      pode={valor !== null && diferenca !== 0 && !faltaGasto}
+      aoFechar={aoFechar}
+      aoEnviar={() => api(`/cofres/${c.cofreId}/saldo-banco`, 'POST', { saldo: paraApi(valor!) })}
+      aoConcluir={() => aoSalvar('Saldo corrigido', `${c.nome}: ${reais(valor!)}`)}
+    >
+      <CampoDinheiro rotulo="Saldo no banco" valor={valor} aoMudar={setValor} forte autoFocus />
+      {diferenca !== 0 && !faltaGasto && (
+        <p className="flex justify-between gap-3 px-1 text-[15px]"><span>Rendimento</span><span><Valor>{diferenca > 0 ? '+' : '−'} {reais(Math.abs(diferenca))}</Valor></span></p>
+      )}
+      {faltaGasto && (
+        <div role="alert" className="px-1 text-sm">
+          <p className="font-medium text-erro">Faltam {reais(-diferenca)}, mais do que o cofre rendeu.</p>
+          <button type="button" className="mt-2 font-semibold underline underline-offset-4" onClick={aoRegistrarGasto}>Registrar gasto</button>
+        </div>
+      )}
+    </Dialogo>
+  )
+}
+
+export const percentual = (v: number) => v.toLocaleString('pt-BR', { maximumFractionDigits: 2 })
+
+export function FormularioRendimento({ categoria: c, aoFechar, aoSalvar }: { categoria: Categoria; aoFechar: () => void; aoSalvar: (mensagem: string, descricao: string) => Promise<void> }) {
+  const [texto, setTexto] = useState(percentual(c.percentualCdi ?? 0))
+  const valor = /^\d{1,3}(,\d{1,2})?$/.test(texto.trim()) ? Number(texto.trim().replace(',', '.')) : null
+  const vale = valor !== null && valor <= 200
+  return (
+    <Dialogo
+      titulo="Rendimento" acao="Salvar" pode={vale} aoFechar={aoFechar}
+      aoEnviar={() => api(`/cofres/${c.cofreId}/rendimento`, 'PUT', { percentualCdi: valor })}
+      aoConcluir={() => aoSalvar('Rendimento atualizado', valor ? `${c.nome}: ${percentual(valor)}% do CDI` : `${c.nome} não rende.`)}
+    >
+      <Campo rotulo="% do CDI" inputClassName="numeros font-semibold" value={texto} aoMudar={setTexto} inputMode="decimal" maxLength={6} autoFocus />
+      {!vale && <p className="px-1 text-[13px] text-erro">Use um número de 0 a 200.</p>}
     </Dialogo>
   )
 }
@@ -98,8 +148,8 @@ export function ExcluirCategoria({ categoria: c, outras, aoFechar, aoExcluir }: 
   const descricao = !saldo
     ? 'O histórico continua guardado.'
     : outras.length
-      ? `O cofre tem ${reais(saldo)}. Escolha para onde esse valor vai.`
-      : `O cofre tem ${reais(saldo)}. Zere o cofre ou crie outra categoria para receber o valor.`
+      ? <>O cofre tem <Valor>{reais(saldo)}</Valor>. Escolha para onde esse valor vai.</>
+      : <>O cofre tem <Valor>{reais(saldo)}</Valor>. Zere o cofre ou crie outra categoria para receber o valor.</>
   return (
     <Dialogo
       titulo={`Excluir ${c.nome}?`}

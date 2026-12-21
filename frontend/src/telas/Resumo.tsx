@@ -5,7 +5,7 @@ import { GlassButton, GlassButtonGroup, GlassButtonGroupItem, GlassCard, GlassCo
 import type { TelaProps } from '../App'
 import { GraficoMeses } from '../graficos'
 import { Janela } from '../Janela'
-import { faltaDosFixos, nomeMes, TIPOS } from '../lib/api'
+import { faltaDosFixos, nomeMes, TIPOS_E_LIVRE } from '../lib/api'
 import { daApi, forcaDoValor, porcento, reais } from '../lib/dinheiro'
 import { Luz, Marca, NEUTRO, Numero, PRINCIPAL, Vazio, VIDRO } from '../ui'
 
@@ -20,7 +20,7 @@ export function Resumo({ dados, ir }: TelaProps) {
   const total = daApi(mes.totalDistribuido)
   // Uma régua só para o resumo: o maior valor que já entrou ou saiu num destes meses.
   const maior = Math.max(...meses.flatMap((m) => [daApi(m.valorInformado), daApi(m.totalDistribuido), daApi(m.totalRetirado)]))
-  const porTipo = TIPOS.map((t) => ({ ...t, soma: mes.categorias.filter((c) => c.tipo === t.valor).reduce((s, c) => s + daApi(c.destinado), 0) }))
+  const porTipo = TIPOS_E_LIVRE.map((t) => ({ ...t, soma: mes.categorias.filter((c) => c.tipo === t.valor).reduce((s, c) => s + daApi(c.destinado), 0) }))
   const planejado = (id: number | null) => categorias.find((c) => c.id === id)?.valorPlanejado ?? null
   // No mês atual, categorias com plano aparecem mesmo antes de receber dinheiro.
   // Um mês em que só saiu dinheiro do cofre não é movimento da categoria.
@@ -70,7 +70,7 @@ export function Resumo({ dados, ir }: TelaProps) {
 
       <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <div className="painel"><Janela volta /><Luz valor={daApi(mes.valorInformado)} de={maior} /><Numero rotulo="Valor informado" valor={reais(daApi(mes.valorInformado))} forca={forcaDoValor(daApi(mes.valorInformado), maior)} nota={!mes.operacoes ? undefined : mes.operacoes === 1 ? '1 distribuição' : `${mes.operacoes} distribuições`} /></div>
-        <div className="painel"><Janela volta /><Numero rotulo="Sem destino" valor={reais(daApi(mes.naoAlocado))} /></div>
+        <div className="painel"><Janela volta /><Numero rotulo="Saldo livre hoje" valor={reais(daApi(categorias.find((c) => c.tipo === 'SALDO_LIVRE')?.saldoCofre ?? 0))} /></div>
         <div className="painel"><Janela volta /><Luz valor={-daApi(mes.totalRetirado)} de={maior} /><Numero rotulo="Saiu dos cofres" valor={reais(daApi(mes.totalRetirado))} forca={forcaDoValor(daApi(mes.totalRetirado), maior)} /></div>
         <div className="painel"><Janela volta /><Numero rotulo="Saldo nos cofres hoje" valor={reais(daApi(acumulado.saldoCofres))} /></div>
       </dl>

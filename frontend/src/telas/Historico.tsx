@@ -28,6 +28,7 @@ export function Historico({ dados }: TelaProps) {
   const linhas = new Map<number, { nome: string; tipo: Tipo | null }>()
   for (const m of meses) for (const c of m.categorias) if (c.destinado) linhas.set(c.cofreId, { nome: c.nome, tipo: c.tipo })
   const [distribuido, porFora, gasto] = [acumulado.totalDistribuido, acumulado.entradasManuais, acumulado.totalRetirado].map(daApi)
+  const rendeu = daApi(acumulado.rendimento)
   const maiorTotal = Math.max(distribuido, porFora, gasto)
 
   return (
@@ -35,9 +36,10 @@ export function Historico({ dados }: TelaProps) {
       <TituloTela>Histórico</TituloTela>
       <section className="painel"><Janela volta /><Luz valor={distribuido + porFora - gasto} de={maiorTotal} />
         <h2 className="titulo mb-4">Desde o começo</h2>
-        <dl className="grid grid-cols-2 gap-5 lg:grid-cols-4">
+        <dl className={`grid grid-cols-2 gap-5 ${rendeu ? 'lg:grid-cols-5' : 'lg:grid-cols-4'}`}>
           <Numero rotulo="Distribuído" valor={reais(distribuido)} forca={forcaDoValor(distribuido, maiorTotal)} />
           <Numero rotulo="Guardado por fora" valor={reais(porFora)} forca={forcaDoValor(porFora, maiorTotal)} />
+          {rendeu !== 0 && <Numero rotulo="Rendimento" valor={reais(rendeu)} />}
           <Numero rotulo="Saiu dos cofres" valor={reais(gasto)} forca={forcaDoValor(gasto, maiorTotal)} />
           <Numero rotulo="Saldo nos cofres" valor={reais(daApi(acumulado.saldoCofres))} />
         </dl>
