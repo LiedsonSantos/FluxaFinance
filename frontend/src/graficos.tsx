@@ -246,7 +246,6 @@ export function GraficoSobra({ hoje, meses, sobra, guardar, maximo }: { hoje: st
   const faixa = util / quantas, barra = Math.min(24, faixa * 0.55)
   const cor = falta ? 'var(--perda)' : 'var(--ganho)'
   const mover = (i: number) => setAtivo(Math.min(ultima, Math.max(0, i)))
-  const rotulo = ativo ?? ultima
   return (
     <figure>
       <div
@@ -292,11 +291,10 @@ export function GraficoSobra({ hoje, meses, sobra, guardar, maximo }: { hoje: st
             )
           })}
           <line x1={0} x2={util} y1={base + 0.5} y2={base + 0.5} stroke="var(--apoio)" strokeOpacity="0.5" />
-          {/* Um único valor escrito: o da última coluna, ou o da que está em destaque. */}
-          <text
-            x={Math.min(Math.max(faixa * (rotulo + 0.5), 40), util - 40)} y={Math.max(14, y(total * barras[rotulo].n) - 8)}
-            textAnchor="middle" fontSize="13" fontWeight="600" fill="var(--tinta)" className="numeros"
-          >{curto(total * barras[rotulo].n)}</text>
+          {/* Um único valor escrito, num lugar fixo no alto: o total ao fim do período. Preso à coluna, subia e descia a cada movimento dos controles. */}
+          <text x={util} y={12} textAnchor="end" fontSize="13" fontWeight="600" fill="var(--tinta)" className="numeros">
+            {falta ? 'Falta' : 'Sobra'} {curto(total * barras[ultima].n)} em {mesCurto(barras[ultima].mes)}{meses > 12 && `/${barras[ultima].mes.slice(2, 4)}`}
+          </text>
         </svg>
         {ativo !== null && (
           // Detalhe em vidro, com cantos redondos, preso acima da coluna.

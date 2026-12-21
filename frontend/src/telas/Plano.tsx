@@ -49,7 +49,8 @@ export function Plano({ dados, recarregar }: Pick<TelaProps, 'dados' | 'recarreg
     const { categoria: c, plano } = i
     // Até onde este valor pode ir sem os gastos e o que se guarda passarem do que entra no mês; um plano que já passava pode só descer.
     const limite = entra > 0 ? Math.max(plano, plano + sobra - guardar) : undefined
-    const nota = [i.estimado && 'Média recente', c.tipo !== 'DESPESA' && previsao(i, hoje, meses)].filter(Boolean).join(' · ')
+    // A nota de cada controle não aparece nem some enquanto se arrasta: isso empurraria a lista para baixo do dedo.
+    const nota = [c.valorPlanejado === null && 'Média recente', c.tipo !== 'DESPESA' && previsao(i, hoje, meses)].filter(Boolean).join(' · ')
     return (
       <li key={c.id} className="relative max-w-md [&_label]:max-w-[55%] [&_label]:truncate [&_label]:text-base">
         <RangeSlider
@@ -58,7 +59,6 @@ export function Plano({ dados, recarregar }: Pick<TelaProps, 'dados' | 'recarreg
         />
         <strong className="numeros absolute top-0 right-1 font-semibold">{reais(plano)}</strong>
         {nota && <p className="numeros px-1 text-sm">{nota}</p>}
-        {limite !== undefined && plano > 0 && sobra - guardar <= 0 && <p className="px-1 text-sm">No limite do que entra no mês</p>}
       </li>
     )
   }
@@ -80,15 +80,19 @@ export function Plano({ dados, recarregar }: Pick<TelaProps, 'dados' | 'recarreg
         <div className="flex min-w-0 flex-col gap-6 lg:sticky lg:top-24">
           {entra > 0 ? (
             <>
-              <div className="flex flex-wrap items-start justify-between gap-4">
-                <div>
-                  <h2 className="text-[15px] font-medium">{titulo}</h2>
-                  {/* Texto simples: com os controles mudando o valor a cada movimento, os dígitos que rolam ficavam borrados o tempo todo. */}
-                  <p className="grande numeros mt-1 text-4xl sm:text-5xl">{reais(Math.abs(sobra) * meses)}</p>
-                  <p className="mt-1 text-[15px]">Entram {reais(entra)} e saem {reais(sai)} por mês</p>
-                  <p className="text-[15px] font-medium" aria-live="polite">{sobra < 0 ? 'Falta' : 'Sobra'} no mês <strong className="numeros font-semibold">{reais(Math.abs(sobra))}</strong></p>
+              {/* Nada aqui muda de tamanho com os controles: as abas têm linha própria e cada número, uma linha só. Assim o gráfico não pula. */}
+              <div>
+                <div className="flex items-center justify-between gap-3">
+                  <h2 className="text-[15px] font-medium whitespace-nowrap">{titulo}</h2>
+                  <GlassTabs aria-label="Período" size="md" className={`w-fit shrink-0 ${ROTULOS}`} value={periodo} onValueChange={setPeriodo} options={PERIODOS} />
                 </div>
-                <GlassTabs aria-label="Período" size="md" className={`w-fit ${ROTULOS}`} value={periodo} onValueChange={setPeriodo} options={PERIODOS} />
+                {/* Texto simples: com os controles mudando o valor a cada movimento, os dígitos que rolam ficavam borrados o tempo todo. */}
+                <p className="grande numeros mt-1 truncate text-4xl sm:text-5xl">{reais(Math.abs(sobra) * meses)}</p>
+                <p className="numeros mt-1 truncate text-[15px]">Entram {reais(entra)} e saem {reais(sai)} por mês</p>
+                <p className="numeros truncate text-[15px] font-medium" aria-live="polite">
+                  {sobra < 0 ? 'Falta' : 'Sobra'} no mês <strong className="font-semibold">{reais(Math.abs(sobra))}</strong>
+                  {sobra - guardar <= 0 && <span className="font-normal text-apoio"> · no limite do que entra</span>}
+                </p>
               </div>
               <div data-fixo=""><GraficoSobra hoje={hoje} meses={meses} sobra={sobra} guardar={guardar} maximo={entra - totalFixos} /></div>
               {sobra >= 0 && guardar > sobra && <p className="text-[15px] font-medium">Para guardar tudo isso, faltam {reais(guardar - sobra)} por mês.</p>}
