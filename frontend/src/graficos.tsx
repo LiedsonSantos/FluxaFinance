@@ -253,7 +253,8 @@ export function GraficoSobra({ hoje, meses, sobra, guardar, maximo }: { hoje: st
         ref={ref} className="relative touch-pan-y rounded-lg" tabIndex={0} role="img"
         aria-label={`${falta ? 'Pode faltar' : 'Pode sobrar'} ${reais(total * meses)} até ${nomeMes(barras[ultima].mes).toLowerCase()}${falta ? '' : `: ${reais(guardado * meses)} guardados e ${reais(livre * meses)} livres`}. Use as setas para percorrer os meses.`}
         onPointerLeave={() => setAtivo(null)} onBlur={() => setAtivo(null)}
-        onPointerMove={(e) => mover(Math.floor((e.clientX - e.currentTarget.getBoundingClientRect().left) / faixa))}
+        // Com um botão apertado, o ponteiro está arrastando um controle ao lado e só passa por aqui: destacar uma coluna faria o gráfico piscar.
+        onPointerMove={(e) => { if (e.buttons) { if (ativo !== null) setAtivo(null); return } mover(Math.floor((e.clientX - e.currentTarget.getBoundingClientRect().left) / faixa)) }}
         onKeyDown={(e) => {
           const lado = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0
           if (!lado) return
