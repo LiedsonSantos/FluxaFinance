@@ -92,6 +92,8 @@
 // It runs on the engine's frame, and brings its own CSS (the view transition's pictures are
 // placed by hand; see SWEEP_CSS). Nothing plays under reduced motion, without WebGL, or in a
 // browser without view transitions: the caller turns the page as it did before.
+// Changed for FluxaFinance (keep when updating the file): the wave waits for the new page's first,
+// heavy frames before its clock starts (`whenCalm`), and `warmSweep` also draws the wave once, unseen.
 // COPY THIS FILE VERBATIM. MIT — https://github.com/bilalgursen/liquid-glass
 
 import { drawDom } from './dom-snapshot'
@@ -881,7 +883,7 @@ function turnBehindWave({ point, keep, under, span, above, work, change, S, from
           } catch {}
         }
         for (const type of INPUT) addEventListener(type, release_, { capture: true, passive: true })
-        run()
+        whenCalm(run)
       },
       () => void alone(changed),
     )
@@ -1000,6 +1002,23 @@ const rgb = (hex: string) => {
   const h = hex.replace('#', '')
   const n = parseInt(h.length === 3 ? h.replace(/./g, '$&$&') : h, 16) || 0
   return [(n >> 16) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255] as const
+}
+/**
+ * Calls `then` once two frames in a row have come on time, or after `most` ms. The new page draws its glass for the
+ * first time in slow frames: behind the still picture of the old page nobody sees them, under the moving wave they are a stutter.
+ */
+function whenCalm(then: () => void, most = 500) {
+  const began = performance.now()
+  let last = began
+  let calm = -1 // (The first frame only starts the count.)
+  const frame = () => {
+    const now = performance.now()
+    calm = calm >= 0 && now - last < 24 ? calm + 1 : 0
+    last = now
+    if (calm >= 2 || now - began > most) then()
+    else requestAnimationFrame(frame)
+  }
+  requestAnimationFrame(frame)
 }
 const wait = (ms: number) => new Promise<void>((done) => setTimeout(done, ms))
 
@@ -1582,6 +1601,14 @@ export function warmSweep(control?: Element, from: SweepFrom = SWEEP.from): () =
       warmLean(at, { span: span ?? Math.min(innerWidth, innerHeight), keep, soft: roomOf(keep), above, skip: keep && ((element) => element === keep) })
     },
     () => void (SWEEP.look === 'wave' && waveOf() ? null : bandOf()),
+    () => {
+      // (The driver finishes a program only as it first draws with it.)
+      if (!wave) return
+      const style = defaultStyle('center')
+      const front = waveFront(0.3, { x: 180, y: 400, w: 40, h: 40 }, 393, 852, style, null, newFront())
+      wave.renderer.setSize(393, 852)
+      wave.renderer.prime(front, style, rimLumps(0, 393, 852, 0, style.rimPulse), { data: new Float32Array([1, 1, 20.5]), count: 1 }, { floor: 0, gain: 1, round: true })
+    },
   ]
   const next = () => {
     if (stopped) return

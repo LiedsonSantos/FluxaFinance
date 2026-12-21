@@ -15,7 +15,7 @@ const EXEMPLOS = [
   { nome: 'Emergência', tipo: 'RESERVA', valorPlanejado: 300 },
 ]
 
-export function Entrada() {
+export function Entrada({ antesDeAbrir }: { antesDeAbrir: (token: string) => Promise<void> }) {
   const [contaCriada, setContaCriada] = useState<boolean | null>(null)
   const [teste, setTeste] = useState(false)
   const [erro, setErro] = useState('')
@@ -39,6 +39,7 @@ export function Entrada() {
       }
       const token = await autenticar(f.email, f.senha)
       if (teste && !contaCriada) for (const c of EXEMPLOS) await api('/categorias', 'POST', c, { Authorization: `Bearer ${token}` })
+      await antesDeAbrir(token)
       const abrir = () => flushSync(() => abrirSessao(token))
       if (cartao.current) explodir(cartao.current, abrir)
       else abrir()

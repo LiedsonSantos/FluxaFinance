@@ -194,6 +194,14 @@ function lerCor(css: string) {
   return [...ponto.getImageData(0, 0, 1, 1).data].slice(0, 3).map((c) => c / 255) as [number, number, number]
 }
 
+const arteDaPaisagem = () => /url\("?([^")]+)/.exec(getComputedStyle(document.querySelector('.paisagem')!).backgroundImage)?.[1]
+
+/** Compila o vidro dos números e envia a paisagem à placa de vídeo antes de haver um número na tela. */
+export function prepararVidro() {
+  const url = arteDaPaisagem()
+  if (url) void carregarArte(url)
+}
+
 /** Cobre o texto de `alvo` com vidro. Sem WebGL ou com cores forçadas, o texto comum continua à vista. */
 export function vidrar(alvo: HTMLElement, canvas: HTMLCanvasElement) {
   const g = matchMedia('(forced-colors: active)').matches ? null : abrir()
@@ -310,7 +318,7 @@ export function vidrar(alvo: HTMLElement, canvas: HTMLCanvasElement) {
     desenhar()
   }
   const trocarArte = async () => {
-    const url = /url\("?([^")]+)/.exec(getComputedStyle(document.querySelector('.paisagem')!).backgroundImage)?.[1]
+    const url = arteDaPaisagem()
     const [nova] = await Promise.all([url ? carregarArte(url) : null, document.fonts.ready])
     enfileirar(() => { if (vivo) { arte = nova; atualizar(forca * 100) } })
   }
