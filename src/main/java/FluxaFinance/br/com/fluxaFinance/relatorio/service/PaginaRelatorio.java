@@ -26,7 +26,8 @@ public final class PaginaRelatorio {
             body { margin: 0; font: 14px Inter, sans-serif; color: #000; letter-spacing: -0.011em; }
             .capa { page: capa; position: relative; width: 210mm; height: 296mm; overflow: hidden; }
             .fundo { position: absolute; width: 210mm; height: 296mm; background: url(fundo.webp) center / cover; }
-            .marca { position: absolute; left: 16mm; top: 16mm; font-size: 18px; font-weight: 650; }
+            .marca { position: absolute; left: 16mm; top: 16mm; display: flex; align-items: center; gap: 9px; font-size: 20px; font-weight: 500; letter-spacing: -0.021em; }
+            .marca svg { width: 32px; height: 32px; }
             .titulo { position: absolute; right: 16mm; top: 136mm; text-align: right; }
             h1 { font-size: 52px; line-height: 1; letter-spacing: -0.045em; margin: 0 0 14px; }
             h2 { font-size: 22px; letter-spacing: -0.02em; margin: 0 0 14px; break-after: avoid; }
@@ -59,8 +60,8 @@ public final class PaginaRelatorio {
                 tabelas.append(tabela("Rendimento", dados, de, ate, DadosRelatorio.Linha::rendimentos, dados.rendimentos()));
         }
         return """
-                <!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>FluxaFinance</title><style>%s</style></head><body>
-                <section class="capa"><div class="fundo"></div><div class="marca">FluxaFinance</div>
+                <!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>Fluxa Finance</title><style>%s</style></head><body>
+                <section class="capa"><div class="fundo"></div><div class="marca"><svg viewBox="0 0 96 96"><rect width="96" height="96" rx="22"/><g fill="#fff"><rect x="19" y="19" width="26" height="58" rx="9"/><rect x="51" y="51" width="26" height="26" rx="9"/></g><circle cx="64" cy="32" r="13" fill="#35bd76"/></svg>Fluxa Finance</div>
                 <div class="titulo"><h1>%s</h1><div class="apoio">Gerado em %s</div></div>
                 <div class="vidro"><div class="fundo"></div><div class="numeros"><div><span class="apoio">Entradas</span><b>%s</b></div><div><span class="apoio">Baixas</span><b>%s</b></div></div></div>
                 </section>%s</body></html>

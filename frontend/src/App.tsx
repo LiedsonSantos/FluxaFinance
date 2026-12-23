@@ -7,10 +7,10 @@ import { GlassToaster } from '@/components/liquid-glass/glass-toast'
 import { Configuracoes } from './Configuracoes'
 import { Entrada } from './Entrada'
 import { Janela } from './Janela'
-import { api, consultarEstado, sair, temSessao, type Acumulado, type Categoria, type CategoriaExcluida, type Dia, type Mes, type Recomendacao } from './lib/api'
+import { api, consultarEstado, maisCheiasPrimeiro, sair, temSessao, type Acumulado, type Categoria, type CategoriaExcluida, type Dia, type Mes, type Recomendacao, type TaxaCdi } from './lib/api'
 import { explodir, prepararOnda } from './lib/onda'
 import { trocarTema, useEscuro } from './lib/tema'
-import { JANELA, PRINCIPAL, ROTULOS, VIDRO } from './ui'
+import { Logo, PRINCIPAL, ROTULOS, useJanela, VIDRO } from './ui'
 import { prepararVidro } from './vidro'
 import { Cofres } from './telas/Cofres'
 import { Historico } from './telas/Historico'
@@ -18,15 +18,17 @@ import { Planejar } from './telas/Planejar'
 import { Planilha } from './telas/Planilha'
 import { Resumo } from './telas/Resumo'
 
-export type Dados = { categorias: Categoria[]; meses: Mes[]; acumulado: Acumulado; recomendacoes: Recomendacao[]; excluidas: CategoriaExcluida[]; dias: Dia[] }
+export type Dados = { categorias: Categoria[]; meses: Mes[]; acumulado: Acumulado; recomendacoes: Recomendacao[]; excluidas: CategoriaExcluida[]; dias: Dia[]; taxaCdi: TaxaCdi }
 /** Tudo o que o painel mostra. Com `token`, busca antes de a sessão abrir. */
 async function carregarDados(token?: string): Promise<Dados> {
   const ler = <T,>(rota: string) => api<T>(rota, 'GET', undefined, token ? { Authorization: `Bearer ${token}` } : undefined)
-  const [categorias, meses, acumulado, recomendacoes, excluidas, dias] = await Promise.all([
+  const [categorias, meses, acumulado, recomendacoes, excluidas, dias, taxaCdi] = await Promise.all([
     ler<Categoria[]>('/categorias'), ler<Mes[]>('/meses?quantidade=12'), ler<Acumulado>('/meses/acumulado'),
     ler<Recomendacao[]>('/planejamento/recomendacoes'), ler<CategoriaExcluida[]>('/historico/categorias'), ler<Dia[]>('/meses/dias?quantidade=12'),
+    ler<TaxaCdi>('/cofres/taxa-cdi'),
   ])
-  return { categorias, meses, acumulado, recomendacoes, excluidas, dias }
+  // Todas as telas seguem esta ordem.
+  return { categorias: maisCheiasPrimeiro(categorias, categorias), meses, acumulado, recomendacoes, excluidas, dias, taxaCdi }
 }
 export type TelaProps = { dados: Dados; recarregar: () => Promise<void>; ir: (tela: Tela) => void }
 
@@ -72,6 +74,7 @@ function Paisagem({ aba = 0 }: { aba?: number }) {
 }
 
 export function App() {
+  const janela = useJanela()
   const [logado, setLogado] = useState(temSessao)
   // Os dados que a entrada já buscou: o painel nasce pronto atrás da onda. Chegando no meio dela, eles a interromperiam.
   const iniciais = useRef<Dados | null>(null)
@@ -93,7 +96,7 @@ export function App() {
   return (
     <>
       {logado ? <Painel iniciais={iniciais.current} /> : <><Paisagem /><Entrada antesDeAbrir={antesDeAbrir} /></>}
-      <GlassToaster {...JANELA} title="Notificações" labels={{ less: 'Mostrar menos', clear: 'Limpar' }} />
+      <GlassToaster {...janela} title="Notificações" labels={{ less: 'Mostrar menos', clear: 'Limpar' }} />
     </>
   )
 }
@@ -152,7 +155,7 @@ function Painel({ iniciais }: { iniciais: Dados | null }) {
       <Paisagem aba={posicao(tela) - (TELAS.length - 1) / 2} />
       <header id="topo" className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 pt-5 sm:px-6">
         <div>
-          <span className="grande block text-2xl">FluxaFinance</span>
+          <span className="block text-lg sm:text-xl md:max-lg:text-base"><Logo /></span>
           {teste && <span className="block text-[13px] font-medium">Teste: nada é salvo</span>}
         </div>
         <div className="flex gap-2">

@@ -297,4 +297,12 @@ class RendimentoTests {
         assertThat(d.totalEntradas()).isEqualByComparingTo(semRendimento.totalEntradas());
         assertThat(PaginaRelatorio.montar(d, HOJE, List.of())).contains("<h2>Rendimento", "8,40");
     }
+
+    @Test
+    void aEstimativaUsaAUltimaTaxaPublicada() {
+        assertThat(rendimento.ultimaTaxa()).isEmpty();
+        taxas.save(new TaxaCdi(HOJE.minusDays(2), rs("0.01")));
+        taxas.saveAndFlush(new TaxaCdi(HOJE.minusDays(1), TAXA));
+        assertThat(rendimento.ultimaTaxa()).hasValueSatisfying(t -> assertThat(t.getValor()).isEqualByComparingTo(TAXA));
+    }
 }

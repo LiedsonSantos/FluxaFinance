@@ -14,12 +14,12 @@ import { AtualizarSaldo, ExcluirCategoria, FormularioCategoria, FormularioMovime
 
 type Acao = 'nova' | 'editar' | 'retirar' | 'transferir' | 'zerar' | 'excluir' | 'saldo' | 'rendimento'
 
-/** O card é a categoria: o que foi destinado a ela no mês (PRD, 13A). A saída é do cofre, e aparece só nele. O que a categoria não tem, o card não mostra. */
+/** O destaque é o saldo atual: o destinado do mês não conta o que veio de transferência entre cofres. A saída é do cofre, e aparece só nele. O que a categoria não tem, o card não mostra. */
 function Conteudo({ categoria: c, destinado, mes }: { categoria: Categoria; destinado: number; mes: string }) {
   const saldo = daApi(c.saldoCofre)
   const linhas: [string, string][] = []
   if (c.valorPlanejado) linhas.push([c.custoFixo ? 'Valor fixo' : 'Plano', reais(daApi(c.valorPlanejado))])
-  linhas.push(['Saldo do cofre', reais(saldo)])
+  linhas.push([`Destinado em ${nomeMes(mes).split(' ')[0].toLowerCase()}`, reais(destinado)])
   if (c.valorMeta !== null) linhas.push(['Meta', reais(daApi(c.valorMeta))])
   if (c.metaConcluidaEm) linhas.push(['Concluída em', dataCurta(c.metaConcluidaEm)])
   else if (c.metaAtingidaEm) linhas.push(['Alcançada em', dataCurta(c.metaAtingidaEm)])
@@ -30,8 +30,8 @@ function Conteudo({ categoria: c, destinado, mes }: { categoria: Categoria; dest
   return (
     <>
       <h2 className="flex items-center gap-2 pr-10 font-semibold"><Marca tipo={c.tipo} fixo={c.custoFixo} /><span className="truncate">{c.nome}</span></h2>
-      <p className="mt-3 text-[13px]">Destinado em {nomeMes(mes).split(' ')[0].toLowerCase()}</p>
-      <p className="grande truncate text-[1.75rem] leading-tight">{reais(destinado)}</p>
+      <p className="mt-3 text-[13px]">Saldo atual</p>
+      <p className="grande truncate text-[1.75rem] leading-tight">{reais(saldo)}</p>
       <dl className="mt-3 space-y-1.5 border-t border-linha pt-3 text-[13px]">
         {linhas.map(([rotulo, valor]) => (
           <div key={rotulo} className="flex justify-between gap-3"><dt>{rotulo}</dt><dd className="numeros truncate font-semibold">{valor}</dd></div>

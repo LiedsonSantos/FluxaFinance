@@ -5,7 +5,7 @@ import { GlassButton, GlassButtonGroup, GlassButtonGroupItem, GlassCard, GlassCo
 import type { TelaProps } from '../App'
 import { GraficoMeses } from '../graficos'
 import { Janela } from '../Janela'
-import { faltaDosFixos, nomeMes, TIPOS_E_LIVRE } from '../lib/api'
+import { faltaDosFixos, maisCheiasPrimeiro, nomeMes, TIPOS_E_LIVRE } from '../lib/api'
 import { daApi, forcaDoValor, porcento, reais } from '../lib/dinheiro'
 import { Luz, Marca, NEUTRO, Numero, PRINCIPAL, Vazio, VIDRO } from '../ui'
 
@@ -29,10 +29,10 @@ export function Resumo({ dados, ir }: TelaProps) {
   const fixos = categorias.filter((c) => c.custoFixo)
   const totalFixos = fixos.reduce((s, c) => s + daApi(c.valorPlanejado ?? 0), 0)
   const faltaFixos = Object.values(faltaDosFixos(categorias, mes)).reduce((s, v) => s + v, 0)
-  const linhas = [
+  const linhas = maisCheiasPrimeiro([
     ...destinadas,
     ...aguardando.map((c) => ({ categoriaId: c.id, cofreId: c.cofreId, nome: c.nome, tipo: c.tipo, destinado: 0 })),
-  ]
+  ], categorias)
 
   return (
     <>

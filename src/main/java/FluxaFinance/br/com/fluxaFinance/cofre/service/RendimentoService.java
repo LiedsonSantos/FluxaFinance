@@ -25,6 +25,7 @@ import java.util.Collection;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.function.Function;
 
 /** O cofre rende como o do banco: % do CDI por dia útil, já sem o IR. O Saldo livre é dinheiro na conta e nunca rende. */
@@ -160,6 +161,10 @@ public class RendimentoService {
         rendido.replaceAll((id, v) -> emCentavos(v));
         return rendido;
     }
+
+    /** Serve só para estimar: o saldo usa sempre a taxa de cada dia. */
+    @Transactional(readOnly = true)
+    public Optional<TaxaCdi> ultimaTaxa() { return taxas.findFirstByOrderByDataDesc(); }
 
     private Cofre buscar(Integer cofreId) {
         Cofre c = cofres.findById(cofreId).orElseThrow(() -> new ResourceNotFoundException("Cofre não encontrado. ID: " + cofreId));

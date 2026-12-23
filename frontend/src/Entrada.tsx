@@ -4,7 +4,7 @@ import { GlassButton, GlassCard } from '@/components/liquid-glass'
 import { abrirSessao, api, autenticar, consultarEstado } from './lib/api'
 import { explodir } from './lib/onda'
 import { Janela } from './Janela'
-import { Campo, CampoSenha, PRINCIPAL, VIDRO } from './ui'
+import { Campo, CampoSenha, Logo, PRINCIPAL, VIDRO } from './ui'
 
 /** No ambiente de teste (iniciar-teste.cmd) o banco some ao fechar: a conta e as categorias são sempre estas. */
 const TESTE = { nome: 'Teste', email: 'teste@exemplo.invalid', senha: 'ambiente-de-teste', chave: 'teste' }
@@ -56,7 +56,7 @@ export function Entrada({ antesDeAbrir }: { antesDeAbrir: (token: string) => Pro
     <main className="grid min-h-dvh place-items-center p-4">
       <GlassCard tint={0.42} blur={6} optics={VIDRO} className="surge w-full max-w-md rounded-[40px] p-8">
         <Janela />
-        <h1 className="grande text-4xl">FluxaFinance</h1>
+        <h1 className="text-3xl"><Logo /></h1>
         {(teste || contaCriada === false) && <p className="mt-1 text-[15px]">{teste ? 'Ambiente de teste. Nada é salvo.' : 'Crie a sua conta.'}</p>}
         {contaCriada === null ? (
           erro && <GlassButton className="mt-6" size="lg" onClick={consultar}>Tentar de novo</GlassButton>
