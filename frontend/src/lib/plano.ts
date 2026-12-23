@@ -14,6 +14,14 @@ const anteriores = (meses: Mes[]) => meses.slice(-4, -1)
 export const entradaMedia = (meses: Mes[]): Centavos =>
   media(anteriores(meses).map((m) => daApi(m.valorInformado)).filter(Boolean)) || daApi(meses[meses.length - 1].valorInformado)
 
+/** A entrada por mês que o plano usa: a que a pessoa supôs ou, sem ela, a de costume. */
+export const entradaDoPlano = (meses: Mes[], suposta: Centavos): Centavos => suposta || entradaMedia(meses)
+
+/** Fica neste navegador: é uma suposição, e não dinheiro registrado. */
+const CHAVE_SUPOSTA = 'fluxa-entrada-por-mes'
+export const lerSuposta = (): Centavos => Number(localStorage.getItem(CHAVE_SUPOSTA)) || 0
+export const guardarSuposta = (valor: Centavos) => valor ? localStorage.setItem(CHAVE_SUPOSTA, String(valor)) : localStorage.removeItem(CHAVE_SUPOSTA)
+
 /** Tudo o que se ajusta no gráfico, na ordem dos tipos. Custo fixo não entra: só se muda nos Cofres. A média segue a regra do servidor (PlanejamentoService). */
 export const itensDoPlano = (categorias: Categoria[], meses: Mes[], rascunho: Rascunho): Item[] =>
   TIPOS.flatMap((t) => categorias.filter((c) => c.tipo === t.valor && !c.custoFixo && !c.metaConcluidaEm)).map((categoria) => {
@@ -46,4 +54,24 @@ export function previsao({ categoria: c, plano }: Item, hoje: string, meses: num
   if (quantos > 1200) return 'Meta sem previsão'
   const quando = somarMeses(hoje, quantos)
   return `Meta em ${nomeMes(quando).toLowerCase()}${c.prazoMeta && quando > c.prazoMeta.slice(0, 7) ? ', depois do prazo' : ''}`
+}
+
+/** Usada só enquanto o Fluxa ainda não baixou nenhuma taxa: a do CDI de 21/12/2026, em % ao dia útil. */
+export const CDI_RESERVA = 0.050788
+const DIAS_UTEIS_NO_MES = 21
+/** A parte do ganho que sobra depois do IR, pela idade do depósito. As mesmas faixas do servidor (DepositoCofre). */
+const semIR = (meses: number) => { const dias = meses * 30; return dias <= 180 ? 0.775 : dias <= 360 ? 0.8 : dias <= 720 ? 0.825 : 0.85 }
+
+/**
+ * O que a categoria teria no fim do período, se o CDI continuasse em `taxa` e o plano fosse seguido: o dinheiro guardado e o lucro, já sem o IR.
+ * O saldo de hoje conta como um depósito novo; cada contribuição entra no fim de um mês e rende a partir do seguinte.
+ * O dinheiro do mês de uma despesa é gasto: nela só rende o que já está no cofre.
+ */
+export function lucroSuposto(c: Categoria, plano: Centavos, taxa: number, meses: number): { guardado: Centavos; lucro: Centavos } {
+  const porMes = (1 + (taxa * (c.percentualCdi ?? 0)) / 10000) ** DIAS_UTEIS_NO_MES
+  const ganho = (valor: Centavos, n: number) => valor * (porMes ** n - 1) * semIR(n)
+  const saldo = daApi(c.saldoCofre), entra = c.tipo === 'DESPESA' ? 0 : plano
+  let lucro = ganho(saldo, meses)
+  for (let n = 1; n < meses; n++) lucro += ganho(entra, n)
+  return { guardado: saldo + entra * meses, lucro: Math.round(lucro) }
 }

@@ -224,6 +224,7 @@ export function Dialogo({ titulo, descricao, acao, deslize, pode = true, aoEnvia
 }) {
   const [erro, setErro] = useState('')
   const [enviando, setEnviando] = useState(false)
+  const janela = useJanela()
   const executar = async () => {
     setErro('')
     setEnviando(true)
@@ -242,7 +243,7 @@ export function Dialogo({ titulo, descricao, acao, deslize, pode = true, aoEnvia
   }
   return (
     <GlassDialog open onOpenChange={(aberto) => { if (!aberto && !enviando) aoFechar() }}>
-      <GlassDialogContent {...JANELA} dim={0.2}>
+      <GlassDialogContent {...janela} dim={0.2}>
         <Janela />
         <GlassDialogTitle>{titulo}</GlassDialogTitle>
         {descricao && <GlassDialogDescription className="opacity-100!">{descricao}</GlassDialogDescription>}
@@ -271,6 +272,15 @@ export function Dialogo({ titulo, descricao, acao, deslize, pode = true, aoEnvia
         </form>
       </GlassDialogContent>
     </GlassDialog>
+  )
+}
+
+/** O logo da marca: o símbolo é o mesmo arquivo do ícone do aplicativo, e o tamanho acompanha o do texto. */
+export function Logo() {
+  return (
+    <span className="inline-flex items-center gap-[0.45em] font-medium tracking-[-0.021em] whitespace-nowrap">
+      <img src="/icone.svg?v=6" alt="" className="size-[1.6em] shrink-0" />Fluxa Finance
+    </span>
   )
 }
 
@@ -342,11 +352,14 @@ export const VIDRO: GlassOptics = {
 
 /**
  * O vidro de tudo que abre sobre a página (diálogos, Configurações, notificações): o mesmo da janela de entrada.
- * O desfoque é maior e todo fosco, porque atrás deles há texto, e não apenas a paisagem. No escuro a cobertura sobe um pouco: com menos, o texto
- * claro some quando a janela cai sobre uma área branca da página.
+ * A cobertura é alta e o desfoque, todo fosco, porque atrás deles há texto, e não apenas a paisagem: com menos, os números da página viravam
+ * manchas atrás do formulário, e a janela parecia de baixa resolução.
+ * No tema claro, o tom é o cinza 6 da Apple; no escuro, quase preto. A cor vem do tema porque, no motor do vidro, `tintColor` vale mais que
+ * `dark.tintColor`: com a cor clara fixa, a janela ficava cinza e com texto preto também no escuro.
  */
-/** Janelas e notificações. No tema claro, o tom é o cinza 4 da Apple, um pouco mais escuro que o branco da página; no escuro, preto. */
-export const JANELA: { tint: number; blur: number; optics: GlassOptics } = { tint: 0.32, blur: 14, optics: { ...VIDRO, frostMix: 1, tintColor: '#c7c7cc', dark: { ...VIDRO.dark, tint: 0.44, tintColor: '#000000' } } }
+const janelaDe = (tintColor: string): { tint: number; blur: number; optics: GlassOptics } => ({ tint: 0.86, blur: 24, optics: { ...VIDRO, frostMix: 1, tintColor } })
+const JANELA_CLARA = janelaDe('#f2f2f7'), JANELA_ESCURA = janelaDe('#1c1c1e')
+export const useJanela = () => (useEscuro() ? JANELA_ESCURA : JANELA_CLARA)
 
 /** O cinza padrão das abas fica abaixo de 4,5:1 sobre o vidro. */
 export const ROTULOS = '[&_[aria-checked=false]]:text-[#3a3a3c]! dark:[&_[aria-checked=false]]:text-[#d1d1d6]!'

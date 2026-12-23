@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest'
 import type { Categoria, Mes } from './api'
-import { entradaMedia, itensDoPlano, previsao, somarMeses, tetoDoPlano } from './plano'
+import { entradaDoPlano, entradaMedia, itensDoPlano, lucroSuposto, previsao, somarMeses, tetoDoPlano } from './plano'
 
 const categoria = (id: number, valorPlanejado: number | null, resto: Partial<Categoria> = {}) =>
   ({ id, cofreId: id + 10, nome: `c${id}`, tipo: 'DESPESA', custoFixo: false, metaConcluidaEm: null, metaAtingidaEm: null, valorMeta: null, prazoMeta: null, saldoCofre: 0, valorPlanejado, ...resto }) as Categoria
@@ -11,6 +11,26 @@ test('a entrada é a média dos 3 meses anteriores com registro; o mês atual ai
   expect(entradaMedia([9999, 2000, 0, 3000, 50].map((v) => mes(v)))).toBe(250000)
   expect(entradaMedia([0, 0, 0, 2500.5].map((v) => mes(v)))).toBe(250050)
   expect(entradaMedia([mes(0)])).toBe(0)
+})
+
+test('o valor suposto por mês vale no lugar da entrada de costume; vazio, volta a de costume', () => {
+  expect(entradaDoPlano([mes(3000), mes(400)], 120000)).toBe(120000)
+  expect(entradaDoPlano([mes(400)], 0)).toBe(40000)
+})
+
+test('o lucro suposto usa 21 dias úteis por mês, o % do CDI do cofre e desconta o IR pela idade de cada depósito', () => {
+  const conta = (saldoCofre: number, plano: number, meses: number, resto: Partial<Categoria> = {}) =>
+    lucroSuposto(categoria(1, null, { tipo: 'RESERVA', saldoCofre, percentualCdi: 100, ...resto }), plano * 100, 0.05, meses)
+  // 1.000 × (1,0005^21 − 1) = 10,5527, menos 22,5% de IR = 8,18.
+  expect(conta(1000, 0, 1)).toEqual({ guardado: 100000, lucro: 818 })
+  // O que entra no fim do último mês ainda não rendeu; o do mês anterior rendeu um mês.
+  expect(conta(0, 1000, 1)).toEqual({ guardado: 100000, lucro: 0 })
+  expect(conta(0, 1000, 2)).toEqual({ guardado: 200000, lucro: 818 })
+  // Em 36 meses o IR é 15%.
+  expect(conta(1000, 0, 36).lucro).toBe(Math.round(100000 * (1.0005 ** 756 - 1) * 0.85))
+  expect(conta(1000, 1000, 12, { percentualCdi: 0 }).lucro).toBe(0)
+  // Numa despesa, o dinheiro do mês é gasto: só rende o que já está no cofre.
+  expect(conta(1000, 800, 1, { tipo: 'DESPESA' })).toEqual({ guardado: 100000, lucro: 818 })
 })
 
 test('todas as categorias que variam entram, na ordem dos tipos; custo fixo, meta concluída e Saldo livre não', () => {

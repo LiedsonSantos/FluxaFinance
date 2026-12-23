@@ -29,6 +29,8 @@ export const faltaDosFixos = (categorias: Categoria[], mes: Mes): Record<number,
   Object.fromEntries(categorias.filter((c) => c.custoFixo && !c.metaConcluidaEm).map((c) => [
     c.id, Math.max(0, daApi(c.valorPlanejado ?? 0) - daApi(mes.categorias.find((m) => m.cofreId === c.cofreId)?.destinado ?? 0)),
   ]))
+/** A última taxa do CDI publicada, em % ao dia útil. Nula enquanto nenhuma foi baixada. */
+export type TaxaCdi = { data: string | null; valor: number | null }
 export type Acumulado = { totalDistribuido: number; entradasManuais: number; totalRetirado: number; rendimento: number; saldoCofres: number }
 /** Só vêm os dias com movimento. */
 export type Dia = { dia: string; entradas: number; saidas: number }

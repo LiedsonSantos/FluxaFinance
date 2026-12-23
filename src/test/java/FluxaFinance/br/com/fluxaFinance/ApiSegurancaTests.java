@@ -46,7 +46,7 @@ class ApiSegurancaTests {
 
     @Test @Order(1)
     void semTokenNadaAbre() throws Exception {
-        for (String rota : new String[]{"/api/categorias", "/api/cofres", "/api/distribuicoes", "/api/meses", "/api/planejamento/recomendacoes",
+        for (String rota : new String[]{"/api/categorias", "/api/cofres", "/api/cofres/taxa-cdi", "/api/distribuicoes", "/api/meses", "/api/planejamento/recomendacoes",
                 "/api/atividade/acessos", "/api/atividade/avisos", "/api/relatorios/geral"})
             assertThat(chamar("GET", rota, null).statusCode()).as(rota).isEqualTo(401);
         assertThat(chamar("GET", "/api/categorias", null, "Authorization", "Bearer falso").statusCode()).isEqualTo(401);
@@ -104,6 +104,10 @@ class ApiSegurancaTests {
             var resposta = logado("GET", r, null);
             assertThat(resposta.statusCode()).as(r + " " + resposta.body()).isEqualTo(200);
         }
+        // Sem taxa guardada, a resposta existe e vem vazia: a tela só deixa de estimar.
+        var semTaxa = logado("GET", "/api/cofres/taxa-cdi", null);
+        assertThat(semTaxa.statusCode()).isEqualTo(200);
+        assertThat(semTaxa.body()).contains("\"valor\":null");
         assertThat(logado("POST", "/api/planejamento/proposta", "{\"valorDisponivel\":1000}").body()).contains("justificativa");
         var pdf = logado("GET", "/api/relatorios/geral", null);
         assertThat(pdf.statusCode()).isEqualTo(200);

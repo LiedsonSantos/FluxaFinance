@@ -6,7 +6,7 @@ import { GlassDialog, GlassDialogClose, GlassDialogContent, GlassDialogTitle } f
 import { Janela } from './Janela'
 import { api, baixar, dataHora } from './lib/api'
 import { guardarAviso } from './lib/avisos'
-import { JANELA, ROTULOS } from './ui'
+import { ROTULOS, useJanela } from './ui'
 
 type Linha = { id: number; quando: string; titulo: string; detalhe: string | null }
 type Lista = 'avisos' | 'acessos'
@@ -19,6 +19,7 @@ const buscar = (lista: Lista): Promise<Linha[]> => lista === 'avisos'
 
 /** Aba lateral de vidro, presa à direita. As listas só são buscadas com ela aberta. */
 export function Configuracoes({ aoFechar }: { aoFechar: () => void }) {
+  const janela = useJanela()
   const [lista, setLista] = useState<Lista>('avisos')
   const [linhas, setLinhas] = useState<Linha[] | null>(null)
   const [versao, setVersao] = useState(0)
@@ -52,7 +53,7 @@ export function Configuracoes({ aoFechar }: { aoFechar: () => void }) {
 
   return (
     <GlassDialog open onOpenChange={(aberto) => { if (!aberto) aoFechar() }}>
-      <GlassDialogContent {...JANELA} dim={0.2} className="lateral">
+      <GlassDialogContent {...janela} dim={0.2} className="lateral">
         <Janela volta />
         <div className="flex items-center justify-between gap-3">
           <GlassDialogTitle className="titulo text-xl!">Configurações</GlassDialogTitle>
