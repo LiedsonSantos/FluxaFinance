@@ -3,13 +3,13 @@ import type { TelaProps } from '../App'
 import { Calendario } from '../Calendario'
 import { GraficoFluxo, GraficoMeses } from '../graficos'
 import { Janela } from '../Janela'
-import { api, dataCurta, mesCurto, nomeMes, type Distribuicao, type Movimentacao, type Tipo } from '../lib/api'
+import { api, dataCurta, maisCheiasPrimeiro, mesCurto, nomeMes, type Distribuicao, type Movimentacao, type Tipo } from '../lib/api'
 import { daApi, forcaDoValor, reais } from '../lib/dinheiro'
 import { Movimentos, Operacoes } from '../Operacoes'
 import { Escolha, Luz, Marca, Numero, SobDemanda, TituloTela, Vazio } from '../ui'
 
 export function Historico({ dados }: TelaProps) {
-  const { meses, acumulado, excluidas, dias } = dados
+  const { categorias, meses, acumulado, excluidas, dias } = dados
   const nomes = meses.map((m) => m.mes)
   const [mes, setMes] = useState(meses.at(-1)!.mes)
   const [operacoes, setOperacoes] = useState<Distribuicao[] | null>(null)
@@ -25,8 +25,9 @@ export function Historico({ dados }: TelaProps) {
   }, [mes])
 
   // O cofre é a chave: continua o mesmo se a categoria mudar de nome ou for excluída. Vale o nome mais recente.
-  const linhas = new Map<number, { nome: string; tipo: Tipo | null }>()
-  for (const m of meses) for (const c of m.categorias) if (c.destinado) linhas.set(c.cofreId, { nome: c.nome, tipo: c.tipo })
+  const porCofre = new Map<number, { nome: string; tipo: Tipo | null }>()
+  for (const m of meses) for (const c of m.categorias) if (c.destinado) porCofre.set(c.cofreId, { nome: c.nome, tipo: c.tipo })
+  const linhas = maisCheiasPrimeiro([...porCofre].map(([cofreId, l]) => ({ cofreId, ...l })), categorias)
   const [distribuido, porFora, gasto] = [acumulado.totalDistribuido, acumulado.entradasManuais, acumulado.totalRetirado].map(daApi)
   const rendeu = daApi(acumulado.rendimento)
   const maiorTotal = Math.max(distribuido, porFora, gasto)
@@ -53,7 +54,7 @@ export function Historico({ dados }: TelaProps) {
       </section>
       <section className="painel"><Janela volta />
         <h2 className="titulo mb-4">Destinado nos últimos 12 meses</h2>
-        {linhas.size === 0 ? (
+        {linhas.length === 0 ? (
           <Vazio titulo="O histórico começa na sua primeira distribuição." />
         ) : (
           <>
@@ -64,7 +65,7 @@ export function Historico({ dados }: TelaProps) {
                   <tr><th>Categoria</th>{meses.map((m) => <th key={m.mes} className="valor">{mesCurto(m.mes)}/{m.mes.slice(2, 4)}</th>)}</tr>
                 </thead>
                 <tbody>
-                  {[...linhas].map(([cofreId, l]) => (
+                  {linhas.map(({ cofreId, ...l }) => (
                     <tr key={cofreId}>
                       <td className="whitespace-nowrap"><span className="flex items-center gap-2"><Marca tipo={l.tipo} />{l.nome}</span></td>
                       {meses.map((m) => {

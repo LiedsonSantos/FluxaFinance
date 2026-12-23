@@ -24,6 +24,12 @@ export type Mes = {
   mes: string; operacoes: number; valorInformado: number; totalDistribuido: number; naoAlocado: number; totalRetirado: number
   categorias: CategoriaNoMes[]
 }
+/** Da mais cheia para a mais vazia, pelo saldo de hoje no cofre. Cofre que não existe mais conta como vazio. */
+export const maisCheiasPrimeiro = <T extends { cofreId: number }>(lista: T[], categorias: Categoria[]): T[] => {
+  const saldos = new Map(categorias.map((c) => [c.cofreId, daApi(c.saldoCofre)]))
+  const saldo = (x: T) => saldos.get(x.cofreId) ?? 0
+  return [...lista].sort((a, b) => saldo(b) - saldo(a))
+}
 /** Quanto ainda falta destinar neste mês para cada custo fixo, em centavos. */
 export const faltaDosFixos = (categorias: Categoria[], mes: Mes): Record<number, number> =>
   Object.fromEntries(categorias.filter((c) => c.custoFixo && !c.metaConcluidaEm).map((c) => [

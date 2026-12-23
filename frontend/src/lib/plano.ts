@@ -22,7 +22,7 @@ const CHAVE_SUPOSTA = 'fluxa-entrada-por-mes'
 export const lerSuposta = (): Centavos => Number(localStorage.getItem(CHAVE_SUPOSTA)) || 0
 export const guardarSuposta = (valor: Centavos) => valor ? localStorage.setItem(CHAVE_SUPOSTA, String(valor)) : localStorage.removeItem(CHAVE_SUPOSTA)
 
-/** Tudo o que se ajusta no gráfico, na ordem dos tipos. Custo fixo não entra: só se muda nos Cofres. A média segue a regra do servidor (PlanejamentoService). */
+/** Tudo o que se ajusta no gráfico, na ordem dos tipos e, em cada um, na ordem recebida (os cofres mais cheios primeiro). Custo fixo não entra: só se muda nos Cofres. A média segue a regra do servidor (PlanejamentoService). */
 export const itensDoPlano = (categorias: Categoria[], meses: Mes[], rascunho: Rascunho): Item[] =>
   TIPOS.flatMap((t) => categorias.filter((c) => c.tipo === t.valor && !c.custoFixo && !c.metaConcluidaEm)).map((categoria) => {
     const semPlano = categoria.valorPlanejado === null

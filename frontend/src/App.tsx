@@ -7,7 +7,7 @@ import { GlassToaster } from '@/components/liquid-glass/glass-toast'
 import { Configuracoes } from './Configuracoes'
 import { Entrada } from './Entrada'
 import { Janela } from './Janela'
-import { api, consultarEstado, sair, temSessao, type Acumulado, type Categoria, type CategoriaExcluida, type Dia, type Mes, type Recomendacao, type TaxaCdi } from './lib/api'
+import { api, consultarEstado, maisCheiasPrimeiro, sair, temSessao, type Acumulado, type Categoria, type CategoriaExcluida, type Dia, type Mes, type Recomendacao, type TaxaCdi } from './lib/api'
 import { explodir, prepararOnda } from './lib/onda'
 import { trocarTema, useEscuro } from './lib/tema'
 import { Logo, PRINCIPAL, ROTULOS, useJanela, VIDRO } from './ui'
@@ -27,7 +27,8 @@ async function carregarDados(token?: string): Promise<Dados> {
     ler<Recomendacao[]>('/planejamento/recomendacoes'), ler<CategoriaExcluida[]>('/historico/categorias'), ler<Dia[]>('/meses/dias?quantidade=12'),
     ler<TaxaCdi>('/cofres/taxa-cdi'),
   ])
-  return { categorias, meses, acumulado, recomendacoes, excluidas, dias, taxaCdi }
+  // Todas as telas seguem esta ordem.
+  return { categorias: maisCheiasPrimeiro(categorias, categorias), meses, acumulado, recomendacoes, excluidas, dias, taxaCdi }
 }
 export type TelaProps = { dados: Dados; recarregar: () => Promise<void>; ir: (tela: Tela) => void }
 
